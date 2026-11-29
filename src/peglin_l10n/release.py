@@ -195,6 +195,9 @@ def _release_notes(
     )
     return (
         f"# Peglin Korean Revised {release_tag.removeprefix('peglin-ko-')}\n\n"
+        "This is an independent, unofficial community patch with no affiliation with "
+        "Peglin's developers or publisher. Use this project's issue forms for all patch "
+        "questions and reports.\n\n"
         f"- Release tag: `{release_tag}`\n"
         f"- Translation status: `{status}`\n"
         f"- Translation entries: {source_lock['translationCount']}\n"

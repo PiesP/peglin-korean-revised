@@ -63,6 +63,8 @@ def _candidate_readme(overlay: dict[str, Any]) -> str:
     )
     return (
         "# 페글린 한국어 번역 패치\n\n"
+        "Peglin 개발사 및 배급사와 무관한 비공식 커뮤니티 패치입니다. "
+        "패치 문의와 제보는 이 프로젝트의 저장소에서만 받습니다.\n\n"
         "개발 과정에서 AI 도구의 도움을 받았습니다.\n\n"
         "## 설치\n\n"
         "1. Peglin을 종료합니다.\n"

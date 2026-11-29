@@ -1,7 +1,8 @@
 # 페글린 한국어 번역 개선 패치
 
-Peglin의 한국어 문장을 더 자연스럽고 이해하기 쉽게 다듬어 게임에 적용하는
-비공식 패치입니다. BepInEx 플러그인으로 작동하며 게임 파일을 직접 바꾸지 않습니다.
+Peglin의 한국어 문장을 더 자연스럽고 이해하기 쉽게 다듬는 비공식 커뮤니티
+패치입니다. Peglin 개발사 및 배급사와 무관하게 독립적으로 운영됩니다.
+BepInEx 플러그인으로 작동하며 게임 파일을 직접 바꾸지 않습니다.
 이 프로젝트는 개발 과정에서 AI 도구의 도움을 받았습니다.
 
 현재 공개본은 번역 검수 상태가 `draft`인 시험판입니다. 일부 문구와 게임 상황은 실제
@@ -125,6 +126,9 @@ Peglin을 종료한 다음 게임 폴더(또는 모드 매니저 프로필)에�
 사용할 수 있으므로 별도로 제거하세요.
 
 ## 도움과 번역 제안
+
+패치에 관한 문의와 제보는 이 프로젝트의 저장소에서만 받습니다. 번역 개선을
+위해 Peglin 공식 지원이나 공식 커뮤니티에 문의하지 않습니다.
 
 번역 문제는 [번역 수정 제안](https://github.com/PiesP/peglin-korean-revised/issues/new?template=translation-suggestion.yml),
 설치나 실행 문제는 [패치 문제 제보](https://github.com/PiesP/peglin-korean-revised/issues/new?template=patch-problem.yml)로
