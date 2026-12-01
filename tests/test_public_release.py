@@ -67,6 +67,29 @@ class TranslationDirectoryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exact columns"):
             read_translation_directory(self.terms)
 
+    def test_rejects_incomplete_or_malformed_csv_records(self) -> None:
+        for record, diagnostic in (
+            ("Test,번역,draft,\n", "must contain 5 columns, found 4"),
+            ("Test,번역,draft,,,\n", "must contain 5 columns, found 6"),
+            ('Test,번역,draft,,"unfinished\n', "invalid CSV"),
+        ):
+            with self.subTest(record=record):
+                (self.terms / "general.csv").write_text(
+                    ",".join(TRANSLATION_FIELDS) + "\n" + record, encoding="utf-8"
+                )
+                with self.assertRaisesRegex(ValueError, rf"general\.csv line 2.*{diagnostic}"):
+                    read_translation_directory(self.terms)
+
+    def test_preserves_quoted_multiline_values_and_explicit_empty_fields(self) -> None:
+        (self.terms / "general.csv").write_text(
+            ",".join(TRANSLATION_FIELDS) + '\nTest,"번역, ""인용""\n다음 줄",draft,,\n',
+            encoding="utf-8",
+        )
+        row = read_translation_directory(self.terms)["Test"]
+        self.assertEqual(row["Translation"], '번역, "인용"\n다음 줄')
+        self.assertEqual(row["ReviewedBuildId"], "")
+        self.assertEqual(row["Comment"], "")
+
     def test_rejects_duplicate_keys_across_files(self) -> None:
         row = {
             "Term": "Bomb",
