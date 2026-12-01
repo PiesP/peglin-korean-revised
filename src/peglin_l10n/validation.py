@@ -226,25 +226,35 @@ def read_translation_directory(path: Path) -> dict[str, dict[str, str]]:
     terms: dict[str, dict[str, str]] = {}
     for csv_path in csv_paths:
         with csv_path.open("r", encoding="utf-8-sig", newline="") as stream:
-            reader = csv.DictReader(stream)
-            if tuple(reader.fieldnames or ()) != TRANSLATION_FIELDS:
-                raise ValueError(
-                    f"{csv_path.name} must contain the exact columns: "
-                    + ", ".join(TRANSLATION_FIELDS)
-                )
-            for row_number, row in enumerate(reader, start=2):
-                if None in row:
-                    raise ValueError(f"{csv_path.name} row {row_number} has extra columns.")
-                normalized = {field: row.get(field) or "" for field in TRANSLATION_FIELDS}
-                term = normalized["Term"]
-                if not term.strip() or term != term.strip():
+            reader = csv.reader(stream, strict=True)
+            try:
+                if tuple(next(reader, ())) != TRANSLATION_FIELDS:
                     raise ValueError(
-                        f"{csv_path.name} row {row_number} has an empty or padded term key."
+                        f"{csv_path.name} must contain the exact columns: "
+                        + ", ".join(TRANSLATION_FIELDS)
                     )
-                if term in terms:
-                    raise ValueError(f"Duplicate term key in contribution CSVs: {term!r}.")
-                normalized["_file"] = csv_path.name
-                terms[term] = normalized
+                for values in reader:
+                    if not values:
+                        continue
+                    if len(values) != len(TRANSLATION_FIELDS):
+                        raise ValueError(
+                            f"{csv_path.name} line {reader.line_num} must contain "
+                            f"{len(TRANSLATION_FIELDS)} columns, found {len(values)}."
+                        )
+                    row = dict(zip(TRANSLATION_FIELDS, values, strict=True))
+                    term = row["Term"]
+                    if not term.strip() or term != term.strip():
+                        raise ValueError(
+                            f"{csv_path.name} line {reader.line_num} has an empty or padded term key."
+                        )
+                    if term in terms:
+                        raise ValueError(f"Duplicate term key in contribution CSVs: {term!r}.")
+                    row["_file"] = csv_path.name
+                    terms[term] = row
+            except csv.Error as exc:
+                raise ValueError(
+                    f"{csv_path.name} line {reader.line_num}: invalid CSV ({exc})."
+                ) from exc
     return terms
 
 
