@@ -38,7 +38,7 @@ jobs:
           PYTHON_VERSION: ${{ steps.toolchains.outputs.python }}
         run: python .github/scripts/verify_python.py "$PYTHON_VERSION" --selected-executable "${{ steps.setup-python.outputs.python-path }}"
       - name: Set up uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ steps.toolchains.outputs.uv }}
           enable-cache: false
@@ -88,7 +88,7 @@ jobs:
       - name: Verify selected Python
         run: python .github/scripts/verify_python.py 3.11 --selected-executable "${{ steps.setup-python.outputs.python-path }}"
       - name: Set up uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ steps.toolchains.outputs.uv }}
           enable-cache: false
