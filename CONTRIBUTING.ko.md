@@ -147,13 +147,10 @@ Python is the primary language for handwritten repository automation. The
 `[tool.maintenance]`, confirm it with `uv --version`, then run
 `uv sync --locked --python 3.14`. C# under `plugin/` is product
 code; workflow YAML, lockfiles, and generated release files are not scripts.
-The hosted Ubuntu maintenance and release workflows select the latest available
-3.14 patch, reject CPython older than 3.14.10, and pass that exact setup-python
-interpreter to uv. The validation workflow also runs package tests, compilation,
-and translation lint on the latest available 3.11 patch, rejecting versions older
-than 3.11.18. The package still supports `>=3.11`, and Ruff still targets `py311`.
-The required `validate` check succeeds only when both Python lanes succeed;
-release-source verification retains the `validate` and `csharp-build` check names.
+The [validation workflow](.github/workflows/validate.yml) runs both the Python
+maintenance and minimum-supported compatibility lanes. The
+[runtime check](.github/scripts/verify_python.py) owns the exact patch floors.
+Use the [project manifest](pyproject.toml) for package and Ruff compatibility.
 
 The default install covers contribution checks and public release assembly.
 Commands that read the installed Peglin game need UnityPy from the `extract`
@@ -210,8 +207,9 @@ Public C# builds, CodeQL's C# build and installed-game local candidates use the
 SDK selected by the root `global.json`. Run `dotnet --version` from the repository
 root and check that it matches `sdk.version`. If it differs or the SDK is missing,
 install the selected version and check again. Local `build-candidate` invokes
-`dotnet` from `plugin/`, so the same ancestor policy applies. Running
-`dotnet --version` outside the checkout may select a different policy.
+`dotnet` from the selected project's directory. This defaults to `plugin/`
+and can be another in-checkout project. Running `dotnet --version` outside
+the checkout may select a different policy.
 
 `rollForward: disable` requires the exact SDK. This fixes the build tool alongside
 the NuGet locks; adopting a security update requires changing `global.json` and
