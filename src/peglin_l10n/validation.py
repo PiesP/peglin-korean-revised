@@ -6,6 +6,7 @@ import csv
 import json
 import re
 from collections import Counter
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -215,6 +216,24 @@ def index_terms_csv(path: Path) -> dict[str, dict[str, str]]:
     return indexed
 
 
+def _translation_csv_lines(lines: Iterable[str], name: str) -> Iterator[str]:
+    quoted = False
+    field_start = True
+    for line_number, line in enumerate(lines, start=1):
+        for char in line:
+            if char == '"':
+                if not quoted and not field_start:
+                    raise ValueError(
+                        f"{name} line {line_number}: invalid CSV (quote in an unquoted field)."
+                    )
+                quoted = not quoted
+                # A following quote is the second half of an escaped quote.
+                field_start = not quoted
+            elif not quoted:
+                field_start = char in ",\r\n"
+        yield line
+
+
 def read_translation_directory(path: Path) -> dict[str, dict[str, str]]:
     """Read public contribution CSVs without loading proprietary source text."""
 
@@ -226,7 +245,7 @@ def read_translation_directory(path: Path) -> dict[str, dict[str, str]]:
     terms: dict[str, dict[str, str]] = {}
     for csv_path in csv_paths:
         with csv_path.open("r", encoding="utf-8-sig", newline="") as stream:
-            reader = csv.reader(stream, strict=True)
+            reader = csv.reader(_translation_csv_lines(stream, csv_path.name), strict=True)
             try:
                 if tuple(next(reader, ())) != TRANSLATION_FIELDS:
                     raise ValueError(
