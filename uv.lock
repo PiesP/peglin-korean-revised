@@ -4,11 +4,11 @@ requires-python = ">=3.11"
 
 [[package]]
 name = "archspec"
-version = "0.2.8"
+version = "0.2.9"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/c1/f1/97b5c0aed05367fa68fbb0a19a55e9edb722553638c9bcb169562d704648/archspec-0.2.8.tar.gz", hash = "sha256:a40da17bcc6e9bb5036c1a88720457dc0967e9b353faa4f79d32bc7e55516994", size = 60878, upload-time = "2026-11-25T09:24:29.472Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/20/bd/903db4c54f966329f9240615e2f6208279cf1d8d0826f35e164fe8b441be/archspec-0.2.9.tar.gz", hash = "sha256:7c04c60bcc9b1958124e23c82d118b262ab27ca3d1f07ff8cacb39b0c59e8058", size = 61913, upload-time = "2026-12-03T20:26:40.226Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/13/da/cb0745ee3bc00d0e8da95e3b53a66914acf7dd488fd13eac8ab929be3444/archspec-0.2.8-py3-none-any.whl", hash = "sha256:86bddef275d9660fe4dee2cee969b946eccfbece19aab77341e6c1d674960d5c", size = 87831, upload-time = "2026-11-25T09:24:27.958Z" },
+    { url = "https://files.pythonhosted.org/packages/06/05/ee5faa11bfc7828e498cbe60df5af3eb383a22ad49643164544370271808/archspec-0.2.9-py3-none-any.whl", hash = "sha256:67351c3a1284f965d3c610ba0c1f793718c207ecb9b071779090372eb2884c6c", size = 89526, upload-time = "2026-12-03T20:26:39.107Z" },
 ]
 
 [[package]]
