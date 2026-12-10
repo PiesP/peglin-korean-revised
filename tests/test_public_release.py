@@ -72,6 +72,7 @@ class TranslationDirectoryTests(unittest.TestCase):
             ("Test,번역,draft,\n", "must contain 5 columns, found 4"),
             ("Test,번역,draft,,,\n", "must contain 5 columns, found 6"),
             ('Test,번역,draft,,"unfinished\n', "invalid CSV"),
+            ('Test,번역 "인용",draft,,\n', "quote in an unquoted field"),
         ):
             with self.subTest(record=record):
                 (self.terms / "general.csv").write_text(
