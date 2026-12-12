@@ -23,6 +23,9 @@ TOKEN_PATTERN = re.compile(
     # A space flag needs a delimiter after its conversion to avoid matching prose like "% of".
     r"|%(?:\d+\$)?[-+#0]*\d*(?:\.\d+)?[a-zA-Z%]"
     r"|%(?:\d+\$)?[-+#0 ]*\d*(?:\.\d+)?[a-zA-Z%](?![a-zA-Z])"
+    # Consume escapes before scanning their contents, so {{0}} cannot satisfy {0}.
+    # Keep stray braces visible to the token comparison too.
+    r"|\{\{|\}\}|[{}]"
 )
 
 TRANSLATION_FIELDS = (

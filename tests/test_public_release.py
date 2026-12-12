@@ -38,6 +38,12 @@ from peglin_l10n.validation import (
 
 
 class TranslationDirectoryTests(unittest.TestCase):
+    def test_brace_escapes_are_distinct_from_placeholders_and_game_tokens(self) -> None:
+        self.assertEqual(
+            ["{{", "}}", "{0}", "{0}", "{vertexp}", "{[COUNT]}", "{/vertexp}"],
+            protected_tokens("{{0}} {0}{0} {vertexp}{[COUNT]}{/vertexp}"),
+        )
+
     def setUp(self) -> None:
         self.temporary = tempfile.TemporaryDirectory()
         self.root = Path(self.temporary.name)
@@ -1051,6 +1057,22 @@ class ReleasePackagingTests(unittest.TestCase):
                     plugin_source_inputs=self.plugin_inputs,
                 )
         self.assertEqual("preserve", (output_dir / "other-owner.txt").read_text(encoding="utf-8"))
+
+    def test_locked_overlay_rejects_escaped_and_unmatched_placeholder_braces(self) -> None:
+        terms = self.root / "translation" / "terms"
+        csv_path = terms / "general.csv"
+        original = csv_path.read_text(encoding="utf-8")
+        output = self.root / "overlay.json"
+        for invalid in ("{{0}}", "{0}}", "{{0}", "}{0}{"):
+            with self.subTest(translation=invalid):
+                csv_path.write_text(original.replace("{0}", invalid), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, r"PROTECTED_TOKEN_MISMATCH \[Damage\]"):
+                    create_locked_overlay_patch(terms, self.lock, output)
+                self.assertFalse(output.exists())
+
+        csv_path.write_text(original.replace("피해 {0}", "{0} 피해"), encoding="utf-8")
+        overlay = create_locked_overlay_patch(terms, self.lock, output)
+        self.assertEqual("{0} 피해", overlay["terms"]["Damage"]["translation"])
 
     def test_locked_outputs_keep_the_validated_translation_when_the_csv_changes(self) -> None:
         terms = self.root / "translation" / "terms"
