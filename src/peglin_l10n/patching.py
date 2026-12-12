@@ -14,9 +14,9 @@ from .validation import (
     lint_overrides,
     read_overrides,
     read_terms_csv,
-    read_translation_directory,
+    read_translation_snapshot,
     validate,
-    validate_locked_translations,
+    validate_locked_translation_rows,
 )
 
 _SHA256_PATTERN = re.compile(r"[0-9a-f]{64}")
@@ -192,14 +192,14 @@ def create_overlay_patch(
     return document
 
 
-def create_locked_overlay_patch(
+def build_locked_overlay_document(
     terms_path: Path,
     source_lock: dict[str, Any],
-    output_path: Path,
 ) -> dict[str, Any]:
-    """Create an overlay from public CSVs and their source metadata lock."""
+    """Validate and build the overlay from the same parsed contribution rows."""
 
-    _, issues = validate_locked_translations(terms_path, source_lock)
+    rows, files = read_translation_snapshot(terms_path)
+    _, issues = validate_locked_translation_rows(rows, files, source_lock)
     errors = [issue for issue in issues if issue.severity == "error"]
     if errors:
         details = "; ".join(
@@ -207,7 +207,6 @@ def create_locked_overlay_patch(
             for issue in errors
         )
         raise ValueError(f"Locked translation validation failed: {details}")
-    rows = read_translation_directory(terms_path)
     lock_terms = source_lock["terms"]
     terms: dict[str, dict[str, str]] = {}
     any_draft = False
@@ -223,7 +222,7 @@ def create_locked_overlay_patch(
         terms[term] = entry
         any_draft = any_draft or row["Status"] == "draft"
 
-    document: dict[str, Any] = {
+    return {
         "schemaVersion": 1,
         "kind": "peglin-korean-overlay",
         "game": "Peglin",
@@ -237,10 +236,28 @@ def create_locked_overlay_patch(
         },
         "terms": terms,
     }
+
+
+def write_locked_overlay_document(
+    terms_path: Path, output_path: Path, document: dict[str, Any]
+) -> None:
+    """Keep standalone and release overlays outside the contribution directory."""
+
     resolved_output = output_path.resolve()
     if resolved_output == terms_path.resolve() or resolved_output.is_relative_to(
         terms_path.resolve()
     ):
         raise ValueError("Overlay output must be outside the contribution CSV directory.")
     write_bytes_atomically(output_path, _json_bytes(document))
+
+
+def create_locked_overlay_patch(
+    terms_path: Path,
+    source_lock: dict[str, Any],
+    output_path: Path,
+) -> dict[str, Any]:
+    """Atomically write an overlay built from public CSVs and their source lock."""
+
+    document = build_locked_overlay_document(terms_path, source_lock)
+    write_locked_overlay_document(terms_path, output_path, document)
     return document

@@ -15,7 +15,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from peglin_l10n import atomic_write, release
+from peglin_l10n import atomic_write, patching, release
 from peglin_l10n.cli import main
 from peglin_l10n.extract import CSV_FIELDS
 from peglin_l10n.fingerprints import source_fingerprint
@@ -1032,14 +1032,14 @@ class ReleasePackagingTests(unittest.TestCase):
             )
         self.assertFalse(output_dir.exists())
 
-        original_read = release.read_translation_directory
+        original_read = patching.read_translation_snapshot
 
-        def race_after_preflight(path: Path) -> dict[str, dict[str, str]]:
+        def race_after_preflight(path: Path) -> tuple[dict[str, dict[str, str]], set[str]]:
             output_dir.mkdir()
             (output_dir / "other-owner.txt").write_text("preserve", encoding="utf-8")
             return original_read(path)
 
-        with patch.object(release, "read_translation_directory", side_effect=race_after_preflight):
+        with patch.object(patching, "read_translation_snapshot", side_effect=race_after_preflight):
             with self.assertRaises(FileExistsError):
                 build_release_candidate(
                     self.root / "translation" / "terms",
@@ -1051,6 +1051,90 @@ class ReleasePackagingTests(unittest.TestCase):
                     plugin_source_inputs=self.plugin_inputs,
                 )
         self.assertEqual("preserve", (output_dir / "other-owner.txt").read_text(encoding="utf-8"))
+
+    def test_locked_outputs_keep_the_validated_translation_when_the_csv_changes(self) -> None:
+        terms = self.root / "translation" / "terms"
+        csv_path = terms / "general.csv"
+        original = csv_path.read_text(encoding="utf-8")
+        changed = original.replace("피해 {0}", "공격")
+        original_open = Path.open
+
+        def edit_during_read(path: Path, *args: object, **kwargs: object):
+            if path == csv_path:
+                with original_open(path, encoding="utf-8") as stream:
+                    contents = stream.read()
+                with original_open(path, "w", encoding="utf-8") as stream:
+                    stream.write(changed)
+                return io.StringIO(contents)
+            return original_open(path, *args, **kwargs)
+
+        standalone = self.root / "overlay.json"
+        with patch.object(Path, "open", autospec=True, side_effect=edit_during_read):
+            create_locked_overlay_patch(terms, self.lock, standalone)
+        self.assertEqual(changed, csv_path.read_text(encoding="utf-8"))
+        overlay = json.loads(standalone.read_bytes())
+        self.assertEqual("피해 {0}", overlay["terms"]["Damage"]["translation"])
+
+        csv_path.write_text(original, encoding="utf-8")
+        with patch.object(Path, "open", autospec=True, side_effect=edit_during_read):
+            paths = build_release_candidate(
+                terms,
+                self.lock_path,
+                self.root,
+                "a" * 40,
+                self.root / "release",
+                release_tag="peglin-ko-v1.0.0-rc.1",
+                plugin_source_inputs=self.plugin_inputs,
+            )
+        self.assertEqual(changed, csv_path.read_text(encoding="utf-8"))
+        self.assertEqual(standalone.read_bytes(), paths["overlay"].read_bytes())
+        with zipfile.ZipFile(paths["candidate"]) as archive:
+            packaged = archive.read("BepInEx/plugins/PeglinKoreanRevised/overlay.json")
+        self.assertEqual(standalone.read_bytes(), packaged)
+        manifest = json.loads(paths["releaseManifest"].read_bytes())
+        self.assertEqual("draft", manifest["status"])
+        self.assertEqual(
+            hashlib.sha256(packaged).hexdigest(), manifest["artifacts"][paths["overlay"].name]
+        )
+
+    def test_locked_outputs_stay_outside_the_contribution_directory(self) -> None:
+        terms = self.root / "translation" / "terms"
+        with self.assertRaisesRegex(ValueError, "outside the contribution CSV directory"):
+            create_locked_overlay_patch(terms, self.lock, terms / "overlay.json")
+        self.assertFalse((terms / "overlay.json").exists())
+        with self.assertRaisesRegex(ValueError, "outside the contribution CSV directory"):
+            build_release_candidate(
+                terms,
+                self.lock_path,
+                self.root,
+                "a" * 40,
+                terms / "release",
+                release_tag="peglin-ko-v1.0.0-rc.1",
+                plugin_source_inputs=self.plugin_inputs,
+            )
+        self.assertFalse((terms / "release").exists())
+
+    def test_locked_overlay_rejects_an_unreferenced_header_only_csv(self) -> None:
+        terms = self.root / "translation" / "terms"
+        (terms / "extra.csv").write_text(",".join(TRANSLATION_FIELDS) + "\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "extra.csv"):
+            create_locked_overlay_patch(terms, self.lock, self.root / "overlay.json")
+
+    def test_invalid_package_build_id_does_not_create_release_output(self) -> None:
+        self.lock["steamBuildId"] = "invalid build"
+        self._write_lock()
+        output = self.root / "release"
+        with self.assertRaisesRegex(ValueError, "steamBuildId"):
+            build_release_candidate(
+                self.root / "translation" / "terms",
+                self.lock_path,
+                self.root,
+                "a" * 40,
+                output,
+                release_tag="peglin-ko-v1.0.0-rc.1",
+                plugin_source_inputs=self.plugin_inputs,
+            )
+        self.assertFalse(output.exists())
 
     def test_locked_overlay_fsync_failure_keeps_existing_destination(self) -> None:
         overlay_path = self.root / "output" / "overlay.json"

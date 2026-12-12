@@ -14,8 +14,13 @@ from pathlib import Path
 from typing import Any
 
 from .atomic_write import write_bytes_atomically
-from .candidate import _PLUGIN_ARCHIVE_PATH, PLUGIN_VERSION, create_prebuilt_client_candidate
-from .patching import create_locked_overlay_patch
+from .candidate import (
+    _PLUGIN_ARCHIVE_PATH,
+    PLUGIN_VERSION,
+    create_prebuilt_client_candidate,
+    validate_package_build_id,
+)
+from .patching import build_locked_overlay_document, write_locked_overlay_document
 from .release_tag import is_release_tag, validate_release_tag_status
 from .source_lock import (
     DEFAULT_PLUGIN_SOURCE_INPUTS,
@@ -25,7 +30,6 @@ from .source_lock import (
     sha256_file,
     validate_runtime_provenance,
 )
-from .validation import read_translation_directory
 
 REVISION_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,127}")
 
@@ -276,16 +280,13 @@ def build_release_candidate(
         package_version=PLUGIN_VERSION,
     )
     build_id = source_lock["steamBuildId"]
+    validate_package_build_id(build_id)
     asset_hash = source_lock["resourcesAssetsSha256"]
-    rows = read_translation_directory(terms_path)
-    expected_status = (
-        "draft" if any(row["Status"] == "draft" for row in rows.values()) else "approved"
-    )
-    validate_release_tag_status(release_tag, expected_status)
+    overlay = build_locked_overlay_document(terms_path, source_lock)
+    prerelease = validate_release_tag_status(release_tag, overlay["status"])
     output_dir.mkdir()
     overlay_path = output_dir / f"peglin-ko-{build_id}-{asset_hash[:8]}.json"
-    overlay = create_locked_overlay_patch(terms_path, source_lock, overlay_path)
-    prerelease = validate_release_tag_status(release_tag, overlay["status"])
+    write_locked_overlay_document(terms_path, overlay_path, overlay)
     candidate_path = create_prebuilt_client_candidate(
         overlay_path,
         output_dir,
