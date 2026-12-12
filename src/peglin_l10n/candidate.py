@@ -202,6 +202,13 @@ def _write_zip_atomically(path: Path, files: dict[str, bytes]) -> None:
         temporary_path.unlink(missing_ok=True)
 
 
+def validate_package_build_id(build_id: object) -> None:
+    """Check the build ID before using it in a package filename."""
+
+    if not isinstance(build_id, str) or _BUILD_ID_PATTERN.fullmatch(build_id) is None:
+        raise ValueError("Overlay source steamBuildId is invalid.")
+
+
 def _read_overlay(path: Path) -> tuple[dict[str, Any], bytes]:
     try:
         overlay_bytes = path.read_bytes()
@@ -221,8 +228,7 @@ def _read_overlay(path: Path) -> tuple[dict[str, Any], bytes]:
         raise ValueError("Overlay source metadata and translation terms are required.")
     build_id = source.get("steamBuildId")
     asset_sha256 = source.get("assetSha256")
-    if not isinstance(build_id, str) or _BUILD_ID_PATTERN.fullmatch(build_id) is None:
-        raise ValueError("Overlay source steamBuildId is invalid.")
+    validate_package_build_id(build_id)
     if not isinstance(asset_sha256, str) or _SHA256_PATTERN.fullmatch(asset_sha256) is None:
         raise ValueError("Overlay source assetSha256 is invalid.")
     if source.get("steamAppId") != "1296610":

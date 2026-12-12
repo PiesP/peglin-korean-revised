@@ -234,8 +234,8 @@ def _translation_csv_lines(lines: Iterable[str], name: str) -> Iterator[str]:
         yield line
 
 
-def read_translation_directory(path: Path) -> dict[str, dict[str, str]]:
-    """Read public contribution CSVs without loading proprietary source text."""
+def read_translation_snapshot(path: Path) -> tuple[dict[str, dict[str, str]], set[str]]:
+    """Capture public contribution rows and their file inventory."""
 
     if not path.is_dir():
         raise ValueError(f"Translation terms directory was not found: {path}")
@@ -274,7 +274,14 @@ def read_translation_directory(path: Path) -> dict[str, dict[str, str]]:
                 raise ValueError(
                     f"{csv_path.name} line {reader.line_num}: invalid CSV ({exc})."
                 ) from exc
-    return terms
+    return terms, {csv_path.name for csv_path in csv_paths}
+
+
+def read_translation_directory(path: Path) -> dict[str, dict[str, str]]:
+    """Read public contribution CSVs without loading proprietary source text."""
+
+    rows, _ = read_translation_snapshot(path)
+    return rows
 
 
 def _translation_rows_as_overrides(path: Path) -> dict[str, Any]:
@@ -433,7 +440,15 @@ def validate_locked_translations(
 ) -> tuple[dict[str, int], list[Issue]]:
     """Validate public contribution CSVs solely against safe locked metadata."""
 
-    rows = read_translation_directory(terms_path)
+    rows, files = read_translation_snapshot(terms_path)
+    return validate_locked_translation_rows(rows, files, source_lock)
+
+
+def validate_locked_translation_rows(
+    rows: dict[str, dict[str, str]],
+    files: set[str],
+    source_lock: dict[str, Any],
+) -> tuple[dict[str, int], list[Issue]]:
     lock_terms = source_lock.get("terms")
     if not isinstance(lock_terms, dict):
         raise ValueError("Source lock terms must be an object.")
@@ -626,8 +641,7 @@ def validate_locked_translations(
                     )
                 )
 
-    actual_files = {path.name for path in terms_path.glob("*.csv")}
-    for file_name in sorted(actual_files - referenced_files):
+    for file_name in sorted(files - referenced_files):
         issues.append(
             Issue(
                 "error",
@@ -635,7 +649,7 @@ def validate_locked_translations(
                 f"CSV is not referenced by the source lock: {file_name}",
             )
         )
-    for file_name in sorted(referenced_files - actual_files):
+    for file_name in sorted(referenced_files - files):
         issues.append(
             Issue(
                 "error",
