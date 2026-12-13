@@ -203,7 +203,7 @@ last verified required contexts; never remove a failing gate to make a merge pas
 
 ### .NET SDK selection
 
-Public C# builds, CodeQL's C# build and installed-game local candidates use the
+Public C# builds, CodeQL's C# build and `build-candidate` use the
 SDK selected by the root `global.json`. Run `dotnet --version` from the repository
 root and check that it matches `sdk.version`. If it differs or the SDK is missing,
 install the selected version and check again. Local `build-candidate` invokes
@@ -221,11 +221,57 @@ file. Both public-stub and CodeQL C# phases print and verify the selected SDK.
 | `peglin-l10n extract` | Read the installed I2 table; `cli.py`, `extract.py` | Python 3.14 maintenance runtime, `extract` extra, supported local Peglin installation | `--game-root`, optional `--output-dir`; writes an immutable `terms.csv`/`source.json` snapshot; package tests |
 | `peglin-l10n build-patch` | Validate translations against a local game snapshot; `cli.py`, `patching.py`, `validation.py` | Same local game and `extract` extra | Game, translations, glossary, snapshot/output paths; writes snapshot and overlay JSON; package tests |
 | `peglin-l10n build-candidate` | Build the plugin and install ZIP from a local game; `cli.py`, `candidate.py` | Same local game, `extract` extra, SDK from `global.json`, locked NuGet inputs | Game, plugin, source and output paths; invokes `dotnet`, writes snapshot, overlay and ZIP; package tests |
+| `peglin-l10n build-local-candidate` | Build a private draft install ZIP from sparse local edits; `local_candidate.py`, `candidate.py` | Trusted full checkout, matching Steam Peglin installation, `extract` extra, POSIX file permissions | `--game-root`, `--edits`, `--output-dir`; reads the installed game and verifies the retained DLL, writes only the private ZIP; `test_local_candidate.py` |
 | `peglin-l10n build-release-candidate` | Build source-locked public files without a local game; `cli.py`, `release.py`, `candidate.py` | Python 3.14 maintenance runtime, default locked environment on Linux, tracked plugin DLL and source lock | Full source revision, reserved tag, translations, lock and output directory; writes overlay, ZIP, notices, manifest, notes and checksums. Optional `--footprint-report` writes a separate JSON report from a clean full-SHA checkout; `test_public_release.py` |
 | `peglin-l10n lint-overrides` | Lint public translation CSVs; `cli.py`, `validation.py` | Locked package environment | Translation directory; JSON summary on stdout and diagnostics on stderr, no writes; package tests and `validate.yml` |
 | `peglin-l10n validate` | Compare source snapshot and translations; `cli.py`, `validation.py` | Locked package environment and local snapshot | `--terms`, translations, glossary, optional source manifest; JSON summary and diagnostics, no writes; package tests |
 | `peglin-l10n diff` | Compare two snapshots; `cli.py`, `diffing.py` | Locked package environment and two local snapshots | `--old`, `--new`, optional `--output`; JSON stdout or report file; package tests |
 | `peglin-l10n fingerprint` | Compute one source row fingerprint; `cli.py`, `fingerprints.py` | Locked package environment and local `terms.csv` | `--terms`, `--term`; JSON stdout, no writes; package tests |
+
+### Private local edits
+
+Supply a UTF-8 JSON file up to 1 MiB with edits you independently have
+permission to use. Each unique key must already exist in
+[`translation/source-lock.json`](translation/source-lock.json). Its value
+must contain exactly `translation` and `sourceFingerprint`. Copy the
+fingerprint for that key from the lock. Changed entries must preserve the
+protected tokens and use balanced markup. The same two sprite tag repairs as
+in the public validator apply only to their exact build, key and fingerprint.
+The following example uses an invented key and fingerprint.
+
+```json
+{
+  "Example/Label": {
+    "translation": "예시 {0}",
+    "sourceFingerprint": "0000000000000000000000000000000000000000000000000000000000000000"
+  }
+}
+```
+
+From the trusted full checkout, pass the Steam installation and a private POSIX
+directory outside the game and checkout. These commands use a new directory in
+the user's home folder. Place the edit file in the home folder first.
+
+```sh
+mkdir -m 700 "$HOME/peglin-local-candidates"
+uv run --locked --extra extract peglin-l10n build-local-candidate \
+  --game-root "/path/to/steamapps/common/Peglin" \
+  --edits "$HOME/peglin-local-edits.json" \
+  --output-dir "$HOME/peglin-local-candidates"
+```
+
+The command checks the Steam build, Unity version and both game-file hashes
+before packaging. It reads the installed table in memory, verifies the tracked
+plugin and uses the same plugin bytes in the ZIP. It neither compiles the
+plugin nor writes a game snapshot. The overlay contains only changed entries
+and marks each one as a draft. Unedited entries keep their installed values.
+
+The output file is `PeglinKoreanRevised-local-<build>-<asset-prefix>.zip`
+with mode `0600`. A successful build replaces the previous file of that name.
+Use a separate output directory to keep another variant. An empty edit object
+or edits identical to the installed Korean leave any previous ZIP untouched.
+Keep the edits and ZIP private. The tool cannot verify permission to use the
+edits or establish translation approval or redistribution rights.
 
 ### Product runtime composition and ownership
 
@@ -245,10 +291,11 @@ These are product-owned collaborators under the
 [common composition policy](https://github.com/PiesP/.github/blob/master/MAINTENANCE_POLICY.md#composition-and-behavioral-contracts),
 while `BaseUnityPlugin` remains the required external framework boundary.
 
-The installed-game candidate builder inventories the selected project's
+The `build-candidate` command inventories the selected project's
 SDK-default `.cs` compile inputs plus its project, NuGet configuration and lock
-file. It records their path-bound digest in the candidate manifest and refuses
-changes to that inventory or its bytes during compilation. The tracked release
+file. It records their path-bound digest in the candidate manifest and compares
+the inventory and digests before and after compilation. These checks cannot
+detect a change that is reverted between observations. The tracked release
 DLL and source lock below bind the new game-reference build; the older retained
 receipt belongs to its historical source and DLL. Game-runtime qualification of
 the newly built candidate is required before integration.
@@ -259,7 +306,7 @@ checkout's source root. A project in a separate source tree is not supported.
 
 The candidate packaging boundary validates the captured overlay bytes against
 the supported runtime contract before creating or replacing an install ZIP.
-Both routes require integer `schemaVersion: 1`, the Peglin/ko overlay identity,
+All candidate routes require integer `schemaVersion: 1`, the Peglin/ko overlay identity,
 `draft` or `approved` status, string Steam app ID `1296610`, the existing safe
 build ID and lowercase SHA-256, and a nonblank string Unity version. Terms must
 form a nonempty object with nonblank keys and object values containing nonblank
@@ -267,10 +314,9 @@ string `translation` fields. Whitespace-only values are rejected; accepted
 strings, optional metadata, formatting and Korean bytes are preserved verbatim,
 with the manifest hashing that same byte snapshot.
 
-The installed-game route validates before compilation and again after it,
-retaining source-identity and time-separated game-file checks. Invalid input
-cannot start compilation or replace a previous ZIP; consumer-invalid edits
-during compilation cannot replace it either. The producer emits this shape,
+The `build-candidate` command validates before compilation and again after it.
+It rejects invalid input before starting compilation and checks the overlay
+and installed file identities again before replacing an existing ZIP. The producer emits this shape,
 the C# reader independently fails closed, and the release verifier continues
 to own archive/source/hash consistency. Extending the existing Python loader
 closes the incomplete packaging check without a dependency or generated-schema

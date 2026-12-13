@@ -87,7 +87,7 @@ def protected_tokens(text: str) -> list[str]:
     return TOKEN_PATTERN.findall(text)
 
 
-def _expected_translation_tokens(
+def locked_translation_tokens(
     source_tokens: list[str], term: str, build_id: str | None, fingerprint: str | None
 ) -> Counter[str]:
     counts = Counter(source_tokens)
@@ -144,7 +144,7 @@ def _markup_marker(token: str) -> tuple[str, str, bool] | None:
     return None
 
 
-def _markup_is_balanced(text: str) -> bool:
+def markup_is_balanced(text: str) -> bool:
     tokens = protected_tokens(text)
     closing_markers = {
         marker[:2]
@@ -559,7 +559,7 @@ def validate_locked_translation_rows(
                 )
             )
         else:
-            expected_token_counts = _expected_translation_tokens(
+            expected_token_counts = locked_translation_tokens(
                 expected_tokens, term, source_lock.get("steamBuildId"), fingerprint
             )
             actual_token_counts = Counter(protected_tokens(translation))
@@ -574,7 +574,7 @@ def validate_locked_translation_rows(
                         term,
                     )
                 )
-        if translation and not _markup_is_balanced(translation):
+        if translation and not markup_is_balanced(translation):
             issues.append(
                 Issue(
                     "error",
@@ -686,7 +686,7 @@ def _check_translation(
     actual_counts = Counter(actual)
     if (
         Counter(expected) != actual_counts
-        and _expected_translation_tokens(expected, term, build_id, fingerprint) != actual_counts
+        and locked_translation_tokens(expected, term, build_id, fingerprint) != actual_counts
     ):
         issues.append(
             Issue(
@@ -696,7 +696,7 @@ def _check_translation(
                 term,
             )
         )
-    if not _markup_is_balanced(translation):
+    if not markup_is_balanced(translation):
         issues.append(
             Issue(
                 "error",

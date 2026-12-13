@@ -8,7 +8,7 @@ import os
 import re
 import sys
 from pathlib import Path
-from typing import Sequence
+from typing import NoReturn, Sequence
 
 from .candidate import create_client_candidate
 from .diffing import compare_snapshots
@@ -22,6 +22,7 @@ from .extract import (
     write_snapshot,
 )
 from .fingerprints import source_fingerprint
+from .local_candidate import LocalCandidateError, build_local_candidate
 from .patching import create_overlay_patch
 from .release import build_release_candidate
 from .validation import index_terms_csv, lint_overrides, validate
@@ -31,8 +32,17 @@ DEFAULT_TRANSLATIONS = PROJECT_ROOT / "translation" / "terms"
 DEFAULT_SOURCE_LOCK = PROJECT_ROOT / "translation" / "source-lock.json"
 
 
-def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
+class _LocalCandidateParser(argparse.ArgumentParser):
+    def error(self, message: str) -> NoReturn:
+        # Both the root parser and the subparser can echo a private argument.
+        super().error(
+            "Invalid arguments for build-local-candidate. See build-local-candidate --help."
+        )
+
+
+def _parser(*, private: bool = False) -> argparse.ArgumentParser:
+    parser_type = _LocalCandidateParser if private else argparse.ArgumentParser
+    parser = parser_type(
         prog="peglin-l10n",
         epilog=(
             "source-lock.json cannot be refreshed from the public CSVs because they "
@@ -138,6 +148,20 @@ def _parser() -> argparse.ArgumentParser:
         type=Path,
         default=DEFAULT_TRANSLATIONS,
         help="public translation CSV directory",
+    )
+
+    local_candidate = subparsers.add_parser(
+        "build-local-candidate",
+        help="build a private draft ZIP from separately permitted local edits",
+    )
+    local_candidate.add_argument(
+        "--game-root", required=True, type=Path, help="supported Steam Peglin installation"
+    )
+    local_candidate.add_argument(
+        "--edits", required=True, type=Path, help="UTF-8 JSON file keyed by locked source term"
+    )
+    local_candidate.add_argument(
+        "--output-dir", required=True, type=Path, help="existing owner-private POSIX directory"
     )
 
     release = subparsers.add_parser(
@@ -373,6 +397,29 @@ def _run_build_candidate(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_build_local_candidate(args: argparse.Namespace) -> int:
+    try:
+        archive = build_local_candidate(args.game_root, args.edits, args.output_dir, PROJECT_ROOT)
+    except LocalCandidateError as exc:
+        print(f"Local candidate stopped safely. {exc}", file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        print("Local candidate interrupted.", file=sys.stderr)
+        return 130
+    except Exception:
+        # Lower-level readers may include local paths or source text in exceptions.
+        print(
+            "Local candidate stopped safely. Check the game, edit file, checkout and output directory.",
+            file=sys.stderr,
+        )
+        return 2
+    if archive is None:
+        print("No changed edits. No archive written.")
+    else:
+        print(f"Private draft archive written. {archive.name}")
+    return 0
+
+
 def _run_build_release_candidate(args: argparse.Namespace) -> int:
     try:
         paths = build_release_candidate(
@@ -461,7 +508,9 @@ def _run_fingerprint(args: argparse.Namespace) -> int:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    args = _parser().parse_args(argv)
+    arguments = sys.argv[1:] if argv is None else argv
+    private = bool(arguments) and arguments[0] == "build-local-candidate"
+    args = _parser(private=private).parse_args(arguments)
     try:
         if args.command == "extract":
             return _run_extract(args)
@@ -469,6 +518,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _run_build_patch(args)
         if args.command == "build-candidate":
             return _run_build_candidate(args)
+        if args.command == "build-local-candidate":
+            return _run_build_local_candidate(args)
         if args.command == "build-release-candidate":
             return _run_build_release_candidate(args)
         if args.command == "lint-overrides":
