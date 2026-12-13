@@ -165,7 +165,7 @@ def _zip_timestamp_for_contents(
     )
 
 
-def _write_zip_atomically(path: Path, files: dict[str, bytes]) -> None:
+def _write_zip_atomically(path: Path, files: dict[str, bytes], *, mode: int = 0o644) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     descriptor, temporary_name = tempfile.mkstemp(
         dir=path.parent,
@@ -196,7 +196,7 @@ def _write_zip_atomically(path: Path, files: dict[str, bytes]) -> None:
                     compress_type=zipfile.ZIP_DEFLATED,
                     compresslevel=9,
                 )
-        temporary_path.chmod(0o644)
+        temporary_path.chmod(mode)
         os.replace(temporary_path, path)
     finally:
         temporary_path.unlink(missing_ok=True)
@@ -215,6 +215,11 @@ def _read_overlay(path: Path) -> tuple[dict[str, Any], bytes]:
         overlay = json.loads(overlay_bytes.decode("utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise ValueError(f"Could not read overlay JSON: {exc}") from exc
+    _validate_overlay(overlay)
+    return overlay, overlay_bytes
+
+
+def _validate_overlay(overlay: object) -> None:
     if not isinstance(overlay, dict) or overlay.get("kind") != "peglin-korean-overlay":
         raise ValueError("Overlay must be a Peglin Korean JSON overlay.")
     if overlay.get("game") != "Peglin" or overlay.get("language") != "ko":
@@ -244,7 +249,6 @@ def _read_overlay(path: Path) -> tuple[dict[str, Any], bytes]:
         translation = term.get("translation")
         if not isinstance(translation, str) or not translation.strip():
             raise ValueError("Overlay term translation must be a nonblank string.")
-    return overlay, overlay_bytes
 
 
 def _package_candidate(
@@ -275,6 +279,60 @@ def _package_candidate(
             )
     if not plugin_dll.is_file():
         raise ValueError(f"Plugin DLL does not exist: {plugin_dll}")
+    build_id = source["steamBuildId"]
+    asset_sha256 = source["assetSha256"]
+    archive_path = candidate_dir / f"PeglinKoreanRevised-{build_id}-{asset_sha256[:8]}.zip"
+    _write_candidate(
+        archive_path,
+        overlay,
+        overlay_bytes,
+        plugin_dll.read_bytes(),
+        assembly_sha256,
+        project_root,
+        plugin_version,
+        source_inputs_sha256=source_inputs_sha256,
+        source_inputs=source_inputs,
+    )
+    return archive_path
+
+
+def package_local_candidate(
+    archive_path: Path,
+    overlay: dict[str, Any],
+    plugin_bytes: bytes,
+    assembly_sha256: str,
+    project_root: Path,
+    plugin_version: str,
+) -> None:
+    """Package the verified in-memory overlay and tracked DLL into a private ZIP."""
+
+    _validate_overlay(overlay)
+    overlay_bytes = (json.dumps(overlay, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    _write_candidate(
+        archive_path,
+        overlay,
+        overlay_bytes,
+        plugin_bytes,
+        assembly_sha256,
+        project_root,
+        plugin_version,
+        private=True,
+    )
+
+
+def _write_candidate(
+    archive_path: Path,
+    overlay: dict[str, Any],
+    overlay_bytes: bytes,
+    plugin_bytes: bytes,
+    assembly_sha256: str,
+    project_root: Path,
+    plugin_version: str,
+    *,
+    source_inputs_sha256: str | None = None,
+    source_inputs: tuple[str, ...] | None = None,
+    private: bool = False,
+) -> None:
     if _SHA256_PATTERN.fullmatch(assembly_sha256) is None:
         raise ValueError("Assembly-CSharp.dll hash must be a lowercase SHA-256 digest.")
     try:
@@ -283,8 +341,6 @@ def _package_candidate(
     except OSError as exc:
         raise ValueError(f"Could not read distribution license notices: {exc}") from exc
 
-    terms = overlay["terms"]
-    plugin_bytes = plugin_dll.read_bytes()
     overlay_sha256 = hashlib.sha256(overlay_bytes).hexdigest()
     plugin_sha256 = hashlib.sha256(plugin_bytes).hexdigest()
     package_manifest = {
@@ -294,8 +350,8 @@ def _package_candidate(
         "steamAppId": "1296610",
         "language": "ko",
         "status": overlay["status"],
-        "translationCount": len(terms),
-        "source": source,
+        "translationCount": len(overlay["terms"]),
+        "source": overlay["source"],
         "runtime": {
             "engine": "Unity Mono",
             "i2Localization": "I2.Loc",
@@ -316,22 +372,21 @@ def _package_candidate(
     manifest_bytes = (json.dumps(package_manifest, ensure_ascii=False, indent=2) + "\n").encode(
         "utf-8"
     )
-    readme_bytes = _candidate_readme(overlay).encode("utf-8")
-    build_id = source["steamBuildId"]
-    asset_sha256 = source["assetSha256"]
-    archive_path = candidate_dir / (f"PeglinKoreanRevised-{build_id}-{asset_sha256[:8]}.zip")
+    readme = _candidate_readme(overlay)
+    if private:
+        readme = "Private local draft. Keep this ZIP and its contents private.\n\n" + readme
     _write_zip_atomically(
         archive_path,
         {
             _PLUGIN_ARCHIVE_PATH: plugin_bytes,
             "BepInEx/plugins/PeglinKoreanRevised/overlay.json": overlay_bytes,
             "BepInEx/plugins/PeglinKoreanRevised/manifest.json": manifest_bytes,
-            "README.md": readme_bytes,
+            "README.md": readme.encode("utf-8"),
             "LICENSE": license_bytes,
             "TRANSLATION-NOTICE.txt": translation_notice_bytes,
         },
+        mode=0o600 if private else 0o644,
     )
-    return archive_path
 
 
 def create_prebuilt_client_candidate(
