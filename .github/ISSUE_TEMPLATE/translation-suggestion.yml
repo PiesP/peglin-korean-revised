@@ -9,7 +9,7 @@ body:
         번역을 제안하는 경우에만 번역 문구 사용 허락에 동의해 주세요. 권한 확인이 없는
         제안 문구는 번역에 반영하지 않으며, 이슈 내용은 자동으로 복사되지 않습니다.
         스크린샷이나 로그에 계정 이름, 개인 정보, 세이브 정보가 보이면 가린 뒤 올려 주세요.
-        직접 CSV를 수정해 기여하려면 Pull Request를 제출해 주세요. 자세한 내용은
+        외부 Pull Request는 받지 않습니다. 번역 문제와 제안은 이 양식으로 알려 주세요. 자세한 내용은
         [기여 안내](https://github.com/PiesP/peglin-korean-revised/blob/master/CONTRIBUTING.ko.md)를
         참고하세요.
   - type: input
