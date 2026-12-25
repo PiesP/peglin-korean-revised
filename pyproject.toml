@@ -17,6 +17,9 @@ peglin-l10n = "peglin_l10n.cli:main"
 requires = ["uv_build>=0.13.5,<0.15"]
 build-backend = "uv_build"
 
+[tool.uv]
+exclude-newer = "24 hours"
+
 [tool.uv.build-backend]
 module-name = "peglin_l10n"
 
