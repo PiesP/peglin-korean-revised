@@ -1,26 +1,25 @@
-"""The optional game reader must fail before writing any outputs."""
+"""An invalid game asset must fail before writing any outputs."""
 
 from __future__ import annotations
 
 import contextlib
 import io
-import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 from peglin_l10n.cli import main
 
 
-class OptionalExtractTests(unittest.TestCase):
-    def test_missing_unitypy_preserves_outputs_for_game_commands(self) -> None:
+class ExtractionFailureTests(unittest.TestCase):
+    def test_invalid_assets_preserves_outputs_for_game_commands(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             game_root = root / "game"
             asset = game_root / "Peglin_Data" / "resources.assets"
             asset.parent.mkdir(parents=True)
             asset.write_bytes(b"fixture asset")
+            asset.with_name("globalgamemanagers.assets").write_bytes(b"fixture")
 
             outputs = [root / name for name in ("snapshot", "overlay", "candidate")]
             for output in outputs:
@@ -49,16 +48,10 @@ class OptionalExtractTests(unittest.TestCase):
             for command in commands:
                 with self.subTest(command=command[0]):
                     stderr = io.StringIO()
-                    with patch.dict(sys.modules, {"UnityPy": None}):
-                        with contextlib.redirect_stderr(stderr):
-                            result = main([*command, "--game-root", str(game_root)])
+                    with contextlib.redirect_stderr(stderr):
+                        result = main([*command, "--game-root", str(game_root)])
                     self.assertEqual(2, result)
-                    self.assertIn(
-                        "uv sync --locked --python 3.14 --extra extract", stderr.getvalue()
-                    )
-                    self.assertIn(
-                        "uv run --locked --extra extract peglin-l10n ...", stderr.getvalue()
-                    )
+                    self.assertIn("Truncated Unity asset header", stderr.getvalue())
                     for output in outputs:
                         self.assertEqual(["previous.txt"], [p.name for p in output.iterdir()])
                         self.assertEqual(
