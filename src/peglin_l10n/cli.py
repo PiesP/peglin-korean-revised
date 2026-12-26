@@ -25,7 +25,7 @@ from .fingerprints import source_fingerprint
 from .local_candidate import LocalCandidateError, build_local_candidate
 from .patching import create_overlay_patch
 from .release import build_release_candidate
-from .validation import index_terms_csv, lint_overrides, validate
+from .validation import Issue, index_terms_csv, lint_overrides, validate
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_TRANSLATIONS = PROJECT_ROOT / "translation" / "terms"
@@ -441,17 +441,21 @@ def _run_build_release_candidate(args: argparse.Namespace) -> int:
     return 0
 
 
+def _report_validation(summary: dict[str, int], issues: list[Issue]) -> int:
+    print(json.dumps(summary, ensure_ascii=False, indent=2))
+    for issue in issues:
+        location = f" [{issue.term}]" if issue.term else ""
+        print(f"{issue.severity.upper()} {issue.code}{location}: {issue.message}", file=sys.stderr)
+    return 1 if summary["errors"] else 0
+
+
 def _run_lint_overrides(args: argparse.Namespace) -> int:
     try:
         summary, issues = lint_overrides(args.overrides)
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"Override lint could not run: {exc}", file=sys.stderr)
         return 2
-    print(json.dumps(summary, ensure_ascii=False, indent=2))
-    for issue in issues:
-        location = f" [{issue.term}]" if issue.term else ""
-        print(f"{issue.severity.upper()} {issue.code}{location}: {issue.message}", file=sys.stderr)
-    return 1 if summary["errors"] else 0
+    return _report_validation(summary, issues)
 
 
 def _run_validate(args: argparse.Namespace) -> int:
@@ -465,11 +469,7 @@ def _run_validate(args: argparse.Namespace) -> int:
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"Validation could not run: {exc}", file=sys.stderr)
         return 2
-    print(json.dumps(summary, ensure_ascii=False, indent=2))
-    for issue in issues:
-        location = f" [{issue.term}]" if issue.term else ""
-        print(f"{issue.severity.upper()} {issue.code}{location}: {issue.message}", file=sys.stderr)
-    return 1 if summary["errors"] else 0
+    return _report_validation(summary, issues)
 
 
 def _run_diff(args: argparse.Namespace) -> int:

@@ -152,13 +152,15 @@ maintenance and minimum-supported compatibility lanes. The
 [runtime check](.github/scripts/verify_python.py) owns the exact patch floors.
 Use the [project manifest](pyproject.toml) for package and Ruff compatibility.
 
-The default install covers contribution checks and public release assembly.
-Commands that read the installed Peglin game need UnityPy from the `extract`
-extra: run `uv sync --locked --python 3.14 --extra extract`, then invoke them as
-`uv run --locked --extra extract peglin-l10n <command> ...`. The `--extra extract`
-on `uv run` keeps automatic synchronization from removing UnityPy. The same
-locked `uv.lock` resolves both environments; keep the complete graph in security
-scans.
+The default locked install covers game extraction, contribution checks and public
+release assembly. The built-in reader supports the stripped little-endian Unity
+2022.3 v22 Windows files used by the supported build. It resolves the language
+object in `resources.assets` and verifies its script in the adjacent
+`globalgamemanagers.assets`. New manifests record `scriptAssetSha256` in place
+of `unityPyVersion`. Existing snapshots remain usable after the same source and
+CSV checks. Unsupported asset layouts fail before output is written.
+The empty `extract` extra preserves older command lines. Keep the complete
+`uv.lock` graph in security scans.
 
 The package uses `uv_build` for the maintained full-checkout editable workflow.
 Build and sync with the uv version selected by `[tool.maintenance]`; its bundled
@@ -218,10 +220,10 @@ file. Both public-stub and CodeQL C# phases print and verify the selected SDK.
 
 | Public command | Purpose and implementation | Runtime and prerequisites | Inputs, outputs, side effects, tests |
 | --- | --- | --- | --- |
-| `peglin-l10n extract` | Read the installed I2 table; `cli.py`, `extract.py` | Python 3.14 maintenance runtime, `extract` extra, supported local Peglin installation | `--game-root`, optional `--output-dir`; writes an immutable `terms.csv`/`source.json` snapshot; package tests |
-| `peglin-l10n build-patch` | Validate translations against a local game snapshot; `cli.py`, `patching.py`, `validation.py` | Same local game and `extract` extra | Game, translations, glossary, snapshot/output paths; writes snapshot and overlay JSON; package tests |
-| `peglin-l10n build-candidate` | Build the plugin and install ZIP from a local game; `cli.py`, `candidate.py` | Same local game, `extract` extra, SDK from `global.json`, locked NuGet inputs | Game, plugin, source and output paths; invokes `dotnet`, writes snapshot, overlay and ZIP; package tests |
-| `peglin-l10n build-local-candidate` | Build a private draft install ZIP from sparse local edits; `local_candidate.py`, `candidate.py` | Trusted full checkout, matching Steam Peglin installation, `extract` extra, POSIX file permissions | `--game-root`, `--edits`, `--output-dir`; reads the installed game and verifies the retained DLL, writes only the private ZIP; `test_local_candidate.py` |
+| `peglin-l10n extract` | Read the installed I2 table; `cli.py`, `extract.py` | Python 3.14 maintenance runtime, supported local Peglin installation | `--game-root`, optional `--output-dir`; writes an immutable `terms.csv`/`source.json` snapshot; package tests |
+| `peglin-l10n build-patch` | Validate translations against a local game snapshot; `cli.py`, `patching.py`, `validation.py` | Same local game | Game, translations, glossary, snapshot/output paths; writes snapshot and overlay JSON; package tests |
+| `peglin-l10n build-candidate` | Build the plugin and install ZIP from a local game; `cli.py`, `candidate.py` | Same local game, SDK from `global.json`, locked NuGet inputs | Game, plugin, source and output paths; invokes `dotnet`, writes snapshot, overlay and ZIP; package tests |
+| `peglin-l10n build-local-candidate` | Build a private draft install ZIP from sparse local edits; `local_candidate.py`, `candidate.py` | Trusted full checkout, matching Steam Peglin installation, POSIX file permissions | `--game-root`, `--edits`, `--output-dir`; reads the installed game and verifies the retained DLL, writes only the private ZIP; `test_local_candidate.py` |
 | `peglin-l10n build-release-candidate` | Build source-locked public files without a local game; `cli.py`, `release.py`, `candidate.py` | Python 3.14 maintenance runtime, default locked environment on Linux, tracked plugin DLL and source lock | Full source revision, reserved tag, translations, lock and output directory; writes overlay, ZIP, notices, manifest, notes and checksums. Optional `--footprint-report` writes a separate JSON report from a clean full-SHA checkout; `test_public_release.py` |
 | `peglin-l10n lint-overrides` | Lint public translation CSVs; `cli.py`, `validation.py` | Locked package environment | Translation directory; JSON summary on stdout and diagnostics on stderr, no writes; package tests and `validate.yml` |
 | `peglin-l10n validate` | Compare source snapshot and translations; `cli.py`, `validation.py` | Locked package environment and local snapshot | `--terms`, translations, glossary, optional source manifest; JSON summary and diagnostics, no writes; package tests |
@@ -254,7 +256,7 @@ the user's home folder. Place the edit file in the home folder first.
 
 ```sh
 mkdir -m 700 "$HOME/peglin-local-candidates"
-uv run --locked --extra extract peglin-l10n build-local-candidate \
+uv run --locked peglin-l10n build-local-candidate \
   --game-root "/path/to/steamapps/common/Peglin" \
   --edits "$HOME/peglin-local-edits.json" \
   --output-dir "$HOME/peglin-local-candidates"

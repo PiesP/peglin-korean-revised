@@ -74,7 +74,7 @@ class InstallationData:
     build_id: str | None
     unity_version: str
     asset_sha256: str
-    unitypy_version: str
+    script_asset_sha256: str
     table: ParsedTable
 
 
@@ -279,17 +279,17 @@ def _read_asset_snapshot(asset_path: Path) -> tuple[bytes, str, tuple[int, int, 
                 not os.path.samestat(path_before_stat, descriptor_before_stat)
                 or descriptor_before[2:4] != path_before[2:4]
             ):
-                raise ExtractionError("resources.assets was replaced before it could be read.")
+                raise ExtractionError(f"{asset_path.name} was replaced before it could be read.")
             data = stream.read()
             descriptor_after = _stat_signature(os.fstat(stream.fileno()))
         path_after_read = _stat_signature(asset_path.stat())
     except OSError as exc:
-        raise ExtractionError(f"Could not read resources.assets: {exc}") from exc
+        raise ExtractionError(f"Could not read {asset_path.name}: {exc}") from exc
 
     if not data or len(data) != path_before[2]:
-        raise ExtractionError("resources.assets changed or was truncated while being read.")
+        raise ExtractionError(f"{asset_path.name} changed or was truncated while being read.")
     if descriptor_after != descriptor_before or path_after_read != path_before:
-        raise ExtractionError("resources.assets changed while being read.")
+        raise ExtractionError(f"{asset_path.name} changed while being read.")
     return data, hashlib.sha256(data).hexdigest(), path_before
 
 
@@ -302,86 +302,160 @@ def _steam_build_id(game_root: Path) -> str | None:
     return match.group(1) if match else None
 
 
+_MONO_BEHAVIOUR = 114
+_MONO_SCRIPT = 115
+_SCRIPT_ASSET = "globalgamemanagers.assets"
+
+
+class _SerializedFile:
+    """Read only the Windows player directory used by Peglin (Unity 2022.3, v22)."""
+
+    def __init__(self, data: bytes) -> None:
+        header = struct.Struct(">4IB3xIQQQ")
+        if len(data) < header.size:
+            raise ExtractionError("Truncated Unity asset header.")
+        _, _, version, _, endian, metadata_size, file_size, start, _ = header.unpack_from(data)
+        if version != 22 or endian != 0:
+            raise ExtractionError("Expected a little-endian Unity v22 asset.")
+        end = header.size + metadata_size
+        if not end <= start <= file_size == len(data):
+            raise ExtractionError("Invalid Unity asset size or metadata extent.")
+
+        # Keep every directory read inside metadata, including variable-length strings.
+        pos = header.size
+
+        def take(size: int) -> int:
+            nonlocal pos
+            previous = pos
+            pos += size
+            if pos > end:
+                raise ExtractionError("Truncated Unity asset metadata.")
+            return previous
+
+        def string() -> bytes:
+            stop = data.find(b"\0", pos, end)
+            if stop < 0:
+                raise ExtractionError("Unterminated Unity metadata string.")
+            begin = take(stop - pos + 1)
+            return data[begin:stop]
+
+        def count(record_size: int) -> int:
+            n = struct.unpack_from("<I", data, take(4))[0]
+            if n > (end - pos) // record_size:
+                raise ExtractionError("Invalid Unity directory count.")
+            return n
+
+        unity = string()
+        platform, trees = struct.unpack_from("<iB", data, take(5))
+        if not re.fullmatch(rb"2022\.3\.\d+f\d+", unity) or platform != 19 or trees:
+            raise ExtractionError("Expected a Unity 2022.3 Windows asset without type trees.")
+        self.version = unity.decode("ascii")
+        classes = []
+        for _ in range(count(23)):
+            # Class, stripped flag, script type index, optional script ID, type hash.
+            class_id = struct.unpack_from("<i", data, take(7))[0]
+            take(32 if class_id == _MONO_BEHAVIOUR else 16)
+            classes.append(class_id)
+
+        self.objects: dict[int, tuple[int, int, int]] = {}
+        for _ in range(count(24)):
+            take(-pos % 4)
+            path_id, relative, size, index = struct.unpack_from("<qqII", data, take(24))
+            offset = start + relative
+            if index >= len(classes) or relative < 0 or offset + size > file_size:
+                raise ExtractionError("Invalid Unity object type or data extent.")
+            if not path_id or path_id in self.objects:
+                raise ExtractionError("Missing or duplicate Unity object path ID.")
+            self.objects[path_id] = (classes[index], offset, offset + size)
+
+        # A forged object must not borrow bytes from its neighbour.
+        previous_end = start
+        for _, offset, limit in sorted(self.objects.values(), key=lambda entry: entry[1]):
+            if offset < previous_end:
+                raise ExtractionError("Overlapping Unity objects.")
+            previous_end = limit
+
+        # Local script identifiers precede the one-based external file table.
+        take(count(12) * 12)
+        self.externals = []
+        for _ in range(count(22)):
+            string()
+            take(20)  # GUID and reference type
+            self.externals.append(string())
+
+
+def _read_language_asset(asset_bytes: bytes, script_bytes: bytes) -> tuple[str, bytes, int]:
+    resources = _SerializedFile(asset_bytes)
+    # v22 MonoBehaviour starts with a GameObject PPtr, enabled flag and script PPtr.
+    match = None
+    for class_id, start, end in resources.objects.values():
+        if class_id != _MONO_BEHAVIOUR:
+            continue
+        # Cap the name at 1 KiB and avoid copying unrelated component bodies.
+        prefix = asset_bytes[start : min(end, start + 32 + 1024)]
+        name, header_end = _read_aligned_string(prefix, 28, "MonoBehaviour name")
+        if name == TARGET_OBJECT_NAME:
+            if match is not None:
+                raise ExtractionError("Duplicate I2Languages MonoBehaviour.")
+            match = asset_bytes[start:end], header_end
+    if match is None:
+        raise ExtractionError("Missing I2Languages MonoBehaviour.")
+
+    raw, header_end = match
+    file_id, path_id = struct.unpack_from("<iq", raw, 16)
+    if (
+        not 1 <= file_id <= len(resources.externals)
+        or resources.externals[file_id - 1] != _SCRIPT_ASSET.encode()
+    ):
+        raise ExtractionError("Unexpected I2Languages script file reference.")
+    scripts = _SerializedFile(script_bytes)
+    if resources.version != scripts.version:
+        raise ExtractionError("Unity asset versions differ.")
+    script = scripts.objects.get(path_id)
+    if not script or script[0] != _MONO_SCRIPT:
+        raise ExtractionError("Could not resolve the I2Languages MonoScript.")
+    record = script_bytes[script[1] : script[2]]
+    _, pos = _read_aligned_string(record, 0, "MonoScript name")
+    # Execution order and the 128-bit properties hash precede the class name.
+    class_name, pos = _read_aligned_string(record, pos + 20, "script class")
+    namespace, pos = _read_aligned_string(record, pos, "script namespace")
+    assembly, _ = _read_aligned_string(record, pos, "script assembly")
+    if (namespace, class_name) != TARGET_SCRIPT or assembly != "Assembly-CSharp":
+        raise ExtractionError("I2Languages points to an unexpected script.")
+    return resources.version, raw, header_end
+
+
 def load_installation(game_root: Path) -> InstallationData:
     game_root = game_root.expanduser().resolve()
     asset_path = game_root / "Peglin_Data" / "resources.assets"
     if not asset_path.is_file():
         raise ExtractionError(f"Peglin resources.assets was not found: {asset_path}")
-    asset_bytes, source_sha256, asset_signature = _read_asset_snapshot(asset_path)
     build_id = _steam_build_id(game_root)
+    asset_bytes, source_sha256, asset_signature = _read_asset_snapshot(asset_path)
+    script_path = asset_path.with_name(_SCRIPT_ASSET)
+    script_bytes, script_sha256, script_signature = _read_asset_snapshot(script_path)
+    unity_version, raw, header_end = _read_language_asset(asset_bytes, script_bytes)
+    table = parse_i2_language_table(raw, header_end)
 
-    try:
-        import UnityPy
-    except ImportError as exc:
-        raise ExtractionError(
-            "UnityPy is missing; run `uv sync --locked --python 3.14 --extra extract` "
-            "and use `uv run --locked --extra extract peglin-l10n ...` for game commands."
-        ) from exc
-
-    try:
-        asset_stream = io.BytesIO(asset_bytes)
-        asset_stream.name = str(asset_path)
-        environment = UnityPy.load(asset_stream, path=str(asset_path.parent))
-    except Exception as exc:  # UnityPy exposes several parser exception types.
-        raise ExtractionError(f"UnityPy could not read {asset_path}: {exc}") from exc
-
-    matches: list[tuple[Any, Any]] = []
-    for obj in environment.objects:
-        if obj.type.name != "MonoBehaviour":
-            continue
+    for path, signature in ((asset_path, asset_signature), (script_path, script_signature)):
         try:
-            header = obj.parse_monobehaviour_head()
-        except Exception:
-            continue
-        if getattr(header, "m_Name", None) == TARGET_OBJECT_NAME:
-            matches.append((obj, header))
-
-    if len(matches) != 1:
-        raise ExtractionError(
-            f"Expected one {TARGET_OBJECT_NAME} MonoBehaviour, found {len(matches)}."
-        )
-
-    obj, header = matches[0]
-    try:
-        script = header.m_Script.deref_parse_as_object()
-    except Exception as exc:
-        raise ExtractionError("Could not resolve the I2Languages MonoScript.") from exc
-    actual_script = (script.m_Namespace, script.m_ClassName)
-    if actual_script != TARGET_SCRIPT:
-        raise ExtractionError(
-            f"I2Languages points to an unexpected script: {actual_script[0]}.{actual_script[1]}"
-        )
-
-    try:
-        raw = obj.get_raw_data()
-        mono_header_size = _mono_header_size(
-            raw, obj.assets_file.header.version, TARGET_OBJECT_NAME
-        )
-        table = parse_i2_language_table(raw, mono_header_size)
-    except ExtractionError:
-        raise
-    except Exception as exc:
-        raise ExtractionError(f"Could not parse the I2 language table: {exc}") from exc
-
-    try:
-        current_asset_signature = _stat_signature(asset_path.stat())
-    except OSError as exc:
-        raise ExtractionError(f"Could not verify resources.assets after extraction: {exc}") from exc
-    if current_asset_signature != asset_signature:
-        raise ExtractionError(
-            "resources.assets changed during extraction; no snapshot was written."
-        )
+            current = _stat_signature(path.stat())
+        except OSError as exc:
+            raise ExtractionError(f"Could not verify {path.name} after extraction: {exc}") from exc
+        if current != signature:
+            raise ExtractionError(
+                f"{path.name} changed during extraction; no snapshot was written."
+            )
     if _steam_build_id(game_root) != build_id:
         raise ExtractionError("Steam's Peglin build manifest changed during extraction.")
 
-    unity_version = getattr(obj.assets_file, "unity_version", "unknown")
     return InstallationData(
         game_root=game_root,
         asset_path=asset_path,
         build_id=build_id,
-        unity_version=str(unity_version),
+        unity_version=unity_version,
         asset_sha256=source_sha256,
-        unitypy_version=UnityPy.__version__,
+        script_asset_sha256=script_sha256,
         table=table,
     )
 
@@ -393,26 +467,6 @@ def _language_index(languages: tuple[Language, ...], code: str) -> int:
     if len(matches) != 1:
         raise ExtractionError(f"Expected one {code!r} language slot; found {len(matches)}.")
     return matches[0]
-
-
-def _mono_header_size(data: bytes, serialized_version: int, object_name: str) -> int:
-    pointer_size = 12 if serialized_version >= 14 else 8
-    name_offset = pointer_size + 4 + pointer_size
-    name_length, name_data_offset = _read_u32(data, name_offset, "MonoBehaviour name length")
-    if name_length > 1024 or name_data_offset + name_length > len(data):
-        raise ExtractionError("The MonoBehaviour name field is outside the object data.")
-    try:
-        stored_name = data[name_data_offset : name_data_offset + name_length].decode("utf-8")
-    except UnicodeDecodeError as exc:
-        raise ExtractionError("The MonoBehaviour name is not valid UTF-8.") from exc
-    if stored_name != object_name:
-        raise ExtractionError(
-            f"MonoBehaviour header did not contain the expected name {object_name!r}."
-        )
-    header_end = _align4(name_data_offset + name_length)
-    if any(data[name_data_offset + name_length : header_end]):
-        raise ExtractionError("The MonoBehaviour name has nonzero alignment bytes.")
-    return header_end
 
 
 def _make_csv_rows(table: ParsedTable) -> list[dict[str, str]]:
@@ -469,7 +523,7 @@ def _source_manifest(data: InstallationData) -> dict[str, Any]:
         "assetSha256": data.asset_sha256,
         "extractedAtUtc": datetime.now(UTC).isoformat(),
         "extractorVersion": __version__,
-        "unityPyVersion": data.unitypy_version,
+        "scriptAssetSha256": data.script_asset_sha256,
         "termCount": len(table.terms),
         "languageCount": len(table.languages),
         "missingKoreanWithEnglish": missing_korean,
