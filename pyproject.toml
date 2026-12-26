@@ -8,7 +8,8 @@ license = "MIT"
 license-files = ["LICENSE"]
 
 [project.optional-dependencies]
-extract = ["unitypy==1.25.4"]
+# Keep existing --extra extract invocations working with the built-in reader.
+extract = []
 
 [project.scripts]
 peglin-l10n = "peglin_l10n.cli:main"

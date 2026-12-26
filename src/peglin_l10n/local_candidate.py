@@ -83,7 +83,7 @@ def _local_terms(
         source_rows = _make_csv_rows(data.table)
     except (ExtractionError, StopIteration):
         raise LocalCandidateError(
-            "Could not read the installed I2 table. Check the game and the extract extra."
+            "Could not read the installed I2 table. Check the installed game assets."
         ) from None
     if (
         data.build_id != lock["steamBuildId"]

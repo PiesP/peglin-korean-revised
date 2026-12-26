@@ -6,8 +6,9 @@
 문의하거나 다른 사람에게 문의를 부탁하지 않습니다. 확보한 자료와 지원 빌드의
 플레이만으로 확인하기 어려운 문구는 이 저장소에 근거와 함께 기록하고 초안으로 둡니다.
 
-Peglin을 플레이하면서 발견한 번역 문제는 이슈나 Pull Request로 제안할 수
-있습니다. 현재 번역 개선은 실제 플레이에서 확인한 사용자 제보를 바탕으로 진행합니다.
+Peglin을 플레이하면서 발견한 번역 문제와 기능 요청은 이슈로 제보할 수
+있습니다. 외부 Pull Request는 받지 않으며, 변경은 관리자와 승인된 자동화가 담당합니다.
+현재 번역 개선은 실제 플레이에서 확인한 사용자 제보를 바탕으로 진행합니다.
 코드나 개발 도구를 몰라도 이슈로 편하게 알려 주세요. 번역 수정안을 몰라도 문제를
 제보할 수 있습니다.
 
@@ -44,7 +45,7 @@ Peglin을 플레이하면서 발견한 번역 문제는 이슈나 Pull Request�
 제보에 필요한 정보만 요청하며 수정 문구는 선택 사항입니다. 게임 화면과 지원 빌드를
 확인하기 전에는 번역의 `draft` 상태나 검수 범위를 바꾸지 않습니다.
 
-## Pull Request로 수정하기
+## 관리자 내부 Pull Request 절차
 
 번역은 범주별 `translation/terms/<slug>.csv` 파일에서 관리합니다. 수정할 문구가
 들어 있는 CSV를 찾아 필요한 행만 바꿔 주세요. 일반적인 번역 PR에서는 이 CSV
@@ -82,35 +83,36 @@ Peglin에서 추출한 영어 원문 표, 개발자 메모, 게임 파일이나 
 전체 원문 데이터 대신 용어 키를 사용해 주세요.
 
 저장소의 MIT 라이선스는 직접 작성한 코드, 도구와 안내 문서에 적용되며
-`translation/`의 게임 관련 번역 자료에는 적용되지 않습니다. 기여할 문구를
-공개하고 이 패치에서 사용할 권한이 있는지 확인한 뒤 이슈나 PR을 제출해 주세요.
-번역 문구를 제안하는 이슈나 번역 문구를 포함한 PR을 제출하면, 제출자는 자신이
+`translation/`의 게임 관련 번역 자료에는 적용되지 않습니다. 제안할 문구를
+공개하고 이 패치에서 사용할 권한이 있는지 확인한 뒤 이슈를 제출해 주세요.
+번역 문구를 제안하는 이슈를 제출하면, 제출자는 자신이
 보유하거나 허락받은 권한 범위에서
 프로젝트가 해당 문구를 저장소와 패치에 복제·수정·배포하고, 패치 사용자가 패치의
 일부로 해당 문구를 사용할 수 있도록 비독점적이고 전 세계에서 유효한 무상 이용
 허락을 부여합니다. 이 허락은 Peglin 또는 게임 내 콘텐츠의 권리까지
 포함하지 않으며, 게임 권리자의 허락을 대신하지 않습니다. 필요한 권한을 보유하지
-않았거나 확인할 수 없다면 해당 번역 문구를 제출하지 마세요. 이슈나 PR 양식의
-권한 확인 항목에 동의해 주세요. 확인 항목이 없는 이슈나 PR은 번역 패치 릴리스
-대상이 되지 않습니다.
+않았거나 확인할 수 없다면 해당 번역 문구를 제출하지 마세요. 이슈 양식의
+권한 확인 항목에 동의해 주세요. 확인이 없는 외부 제안 문구는 번역 패치 릴리스
+대상이 되지 않습니다. 관리자는 내부 PR에서 해당 권한을 확인합니다.
 
 MIT 라이선스는 Peglin이나 게임 내 콘텐츠에 대한 권리를 부여하지 않습니다.
 자세한 내용은 저장소의 [번역 자료 고지](TRANSLATION-NOTICE.txt)를 참고하세요.
 
 ## 검토와 병합
 
-모든 PR은 권한 확인 항목과 필수 `validate`, `csharp-build` 검사를 모두 통과해야 합니다.
-다른 기여자가 작성한 PR은 저장소 관리자가 최신 PR 헤드를 승인한 뒤 직접 병합합니다.
+모든 PR은 최신 커밋에서 `validate`, `csharp-build`, `Security scan summary` 검사를
+모두 통과해야 합니다. 번역 문구가 포함된 PR에서는 해당 문구의 사용 권한도 확인합니다.
+승인된 자동화가 작성한 PR은 저장소 관리자가 최신 PR 헤드를 검토한 뒤 직접 병합합니다.
 관리자가 작성한 PR은 필수 승인 수가 0이므로 자체 승인이 필요하지 않습니다. 관리자도
 모든 필수 검사가 성공한 뒤 보호 규칙을 우회하지 않고 수동 병합합니다. 자동 병합은
 사용하지 않습니다.
 수정 요청이 남으면 해당 PR에서 내용을 보완해 주세요.
 
-관리자가 이슈 제안을 반영할 때도 해당 이슈의 권한 확인을 확인하고 PR을 열어 위의
+관리자가 이슈 제안을 반영할 때도 해당 이슈에서 사용 권한을 확인하고 PR을 열어 위의
 보호된 병합 절차를 따릅니다. 릴리스 출처 검증기는 기존에 직접 반영된 번역 CSV 전용
 단일 부모 이슈 커밋을 검사하는 경로를 유지합니다. 이 경우 커밋 메시지 마지막 줄에
-`Issue: #번호`가 있고 두 필수 검사가 정확한 커밋에서 성공해야 합니다. 이 경로는 현재
-보호 규칙을 우회할 권한을 주지 않습니다.
+`Issue: #번호`가 있고 해당 커밋에서 `validate`와 `csharp-build`가 모두 성공해야 합니다.
+이 경로는 현재 보호 규칙을 우회할 권한을 주지 않습니다.
 
 병합이나 이슈 반영만으로 릴리스가 생성되지는 않습니다. 관리자가 공개를 결정하면
 `master`의 최신 커밋에 새 주석 태그(annotated tag)를 만들고 푸시합니다. 태그 대상이
@@ -152,13 +154,15 @@ maintenance and minimum-supported compatibility lanes. The
 [runtime check](.github/scripts/verify_python.py) owns the exact patch floors.
 Use the [project manifest](pyproject.toml) for package and Ruff compatibility.
 
-The default install covers contribution checks and public release assembly.
-Commands that read the installed Peglin game need UnityPy from the `extract`
-extra: run `uv sync --locked --python 3.14 --extra extract`, then invoke them as
-`uv run --locked --extra extract peglin-l10n <command> ...`. The `--extra extract`
-on `uv run` keeps automatic synchronization from removing UnityPy. The same
-locked `uv.lock` resolves both environments; keep the complete graph in security
-scans.
+The default locked install covers game extraction, contribution checks and public
+release assembly. The built-in reader supports the stripped little-endian Unity
+2022.3 v22 Windows files used by the supported build. It resolves the language
+object in `resources.assets` and verifies its script in the adjacent
+`globalgamemanagers.assets`. New manifests record `scriptAssetSha256` in place
+of `unityPyVersion`. Existing snapshots remain usable after the same source and
+CSV checks. Unsupported asset layouts fail before output is written.
+The empty `extract` extra preserves older command lines. Keep the complete
+`uv.lock` graph in security scans.
 
 The package uses `uv_build` for the maintained full-checkout editable workflow.
 Build and sync with the uv version selected by `[tool.maintenance]`; its bundled
@@ -218,10 +222,10 @@ file. Both public-stub and CodeQL C# phases print and verify the selected SDK.
 
 | Public command | Purpose and implementation | Runtime and prerequisites | Inputs, outputs, side effects, tests |
 | --- | --- | --- | --- |
-| `peglin-l10n extract` | Read the installed I2 table; `cli.py`, `extract.py` | Python 3.14 maintenance runtime, `extract` extra, supported local Peglin installation | `--game-root`, optional `--output-dir`; writes an immutable `terms.csv`/`source.json` snapshot; package tests |
-| `peglin-l10n build-patch` | Validate translations against a local game snapshot; `cli.py`, `patching.py`, `validation.py` | Same local game and `extract` extra | Game, translations, glossary, snapshot/output paths; writes snapshot and overlay JSON; package tests |
-| `peglin-l10n build-candidate` | Build the plugin and install ZIP from a local game; `cli.py`, `candidate.py` | Same local game, `extract` extra, SDK from `global.json`, locked NuGet inputs | Game, plugin, source and output paths; invokes `dotnet`, writes snapshot, overlay and ZIP; package tests |
-| `peglin-l10n build-local-candidate` | Build a private draft install ZIP from sparse local edits; `local_candidate.py`, `candidate.py` | Trusted full checkout, matching Steam Peglin installation, `extract` extra, POSIX file permissions | `--game-root`, `--edits`, `--output-dir`; reads the installed game and verifies the retained DLL, writes only the private ZIP; `test_local_candidate.py` |
+| `peglin-l10n extract` | Read the installed I2 table; `cli.py`, `extract.py` | Python 3.14 maintenance runtime, supported local Peglin installation | `--game-root`, optional `--output-dir`; writes an immutable `terms.csv`/`source.json` snapshot; package tests |
+| `peglin-l10n build-patch` | Validate translations against a local game snapshot; `cli.py`, `patching.py`, `validation.py` | Same local game | Game, translations, glossary, snapshot/output paths; writes snapshot and overlay JSON; package tests |
+| `peglin-l10n build-candidate` | Build the plugin and install ZIP from a local game; `cli.py`, `candidate.py` | Same local game, SDK from `global.json`, locked NuGet inputs | Game, plugin, source and output paths; invokes `dotnet`, writes snapshot, overlay and ZIP; package tests |
+| `peglin-l10n build-local-candidate` | Build a private draft install ZIP from sparse local edits; `local_candidate.py`, `candidate.py` | Trusted full checkout, matching Steam Peglin installation, POSIX file permissions | `--game-root`, `--edits`, `--output-dir`; reads the installed game and verifies the retained DLL, writes only the private ZIP; `test_local_candidate.py` |
 | `peglin-l10n build-release-candidate` | Build source-locked public files without a local game; `cli.py`, `release.py`, `candidate.py` | Python 3.14 maintenance runtime, default locked environment on Linux, tracked plugin DLL and source lock | Full source revision, reserved tag, translations, lock and output directory; writes overlay, ZIP, notices, manifest, notes and checksums. Optional `--footprint-report` writes a separate JSON report from a clean full-SHA checkout; `test_public_release.py` |
 | `peglin-l10n lint-overrides` | Lint public translation CSVs; `cli.py`, `validation.py` | Locked package environment | Translation directory; JSON summary on stdout and diagnostics on stderr, no writes; package tests and `validate.yml` |
 | `peglin-l10n validate` | Compare source snapshot and translations; `cli.py`, `validation.py` | Locked package environment and local snapshot | `--terms`, translations, glossary, optional source manifest; JSON summary and diagnostics, no writes; package tests |
@@ -254,7 +258,7 @@ the user's home folder. Place the edit file in the home folder first.
 
 ```sh
 mkdir -m 700 "$HOME/peglin-local-candidates"
-uv run --locked --extra extract peglin-l10n build-local-candidate \
+uv run --locked peglin-l10n build-local-candidate \
   --game-root "/path/to/steamapps/common/Peglin" \
   --edits "$HOME/peglin-local-edits.json" \
   --output-dir "$HOME/peglin-local-candidates"
