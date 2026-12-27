@@ -132,9 +132,11 @@ Peglin을 종료한 다음 게임 폴더(또는 모드 매니저 프로필)에�
 
 번역 문제는 [번역 수정 제안](https://github.com/PiesP/peglin-korean-revised/issues/new?template=translation-suggestion.yml),
 설치나 실행 문제는 [패치 문제 제보](https://github.com/PiesP/peglin-korean-revised/issues/new?template=patch-problem.yml)로
-알려 주세요. 수정안을 모르셔도 괜찮습니다. 표시된 문구와 화면 또는 상황을 알려 주면
-제보할 수 있습니다. 기능 요청도 이슈로 알려 주세요. 외부 Pull Request는 받지 않으며,
-[제보 안내](CONTRIBUTING.ko.md)를 참고하세요.
+알려 주세요. 수정안을 몰라도 화면에 표시된 문구와 상황을 제보할 수 있습니다.
+[기능 요청](https://github.com/PiesP/peglin-korean-revised/issues/new?template=feature_request.yml)도 이슈로 받습니다.
+관리자 한 명이 AI의 도움을 받아 제보를 검토하고 변경을 반영합니다. 외부 Pull Request와
+코드·CSV 패치는 받지 않습니다. 번역 문구를 제안하려면 [제보 안내](CONTRIBUTING.ko.md)를
+참고하세요.
 
 ## 라이선스
 

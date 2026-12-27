@@ -1,3 +1,6 @@
+이 양식은 관리자와 승인된 자동화가 사용하는 내부 PR 양식입니다.
+오류 제보와 기능 요청은 [이슈 양식](https://github.com/PiesP/peglin-korean-revised/issues/new/choose)을 이용해 주세요.
+
 ## 번역 변경
 
 - 수정한 파일 경로:

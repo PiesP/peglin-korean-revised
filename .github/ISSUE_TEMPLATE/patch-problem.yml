@@ -2,6 +2,11 @@ name: 패치 설치 및 실행 문제
 description: 패치 설치, 적용 또는 실행 중 발생한 문제를 제보합니다.
 title: "[패치] "
 body:
+  - type: markdown
+    attributes:
+      value: >-
+        설치나 실행 중 겪은 문제를 알려 주세요. 관리자가 제보를 검토하고 AI의 도움을 받아
+        수정합니다. 코드·CSV 패치는 첨부하지 마세요.
   - type: input
     id: release
     attributes:
