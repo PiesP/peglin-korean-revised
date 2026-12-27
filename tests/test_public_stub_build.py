@@ -46,9 +46,11 @@ class PublicStubBuildTests(unittest.TestCase):
             "    assert pathlib.Path(targets).stat().st_mode & 0o777 == 0o600\n"
             "    assert 'Reference Remove=\"netstandard\"' in pathlib.Path(targets).read_text()\n"
             "    if os.environ.get('BLOCK_BUILD') == '1':\n"
-            "        pathlib.Path(os.environ['BUILD_STARTED']).write_text(json.dumps({'pid': os.getpid(), 'targets': targets}))\n"
-            "        import time\n"
-            "        time.sleep(60)\n"
+            "        ready = pathlib.Path(os.environ['BUILD_STARTED'])\n"
+            "        pending = ready.with_suffix('.tmp')\n"
+            "        pending.write_text(json.dumps({'pid': os.getpid(), 'targets': targets}))\n"
+            "        pending.replace(ready)\n"
+            "        sys.stdin.buffer.read(1)\n"
         )
         fake_dotnet.chmod(0o700)
 
@@ -236,6 +238,11 @@ class PublicStubBuildTests(unittest.TestCase):
                 "BUILD_STARTED": str(self.build_started),
             }
         )
+        # Hold the stub until the helper reaps it. Closing the test's sole
+        # writer also releases an orphan if the helper exits unexpectedly.
+        reader, writer = os.pipe()
+        self.addCleanup(os.close, reader)
+        release = self.enterContext(os.fdopen(writer, "wb"))
         helper = subprocess.Popen(
             [sys.executable, str(SCRIPT), "plugin", str(self.reference_dir)],
             cwd=self.root,
@@ -243,13 +250,16 @@ class PublicStubBuildTests(unittest.TestCase):
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
+            stdin=reader,
         )
-        child_pid: int | None = None
         try:
             deadline = time.monotonic() + 5
             while not self.build_started.exists() and time.monotonic() < deadline:
                 if helper.poll() is not None:
-                    self.fail(f"build helper exited before plugin build: {helper.communicate()}")
+                    release.close()
+                    self.fail(
+                        f"build helper exited before plugin build: {helper.communicate(timeout=5)}"
+                    )
                 time.sleep(0.02)
             self.assertTrue(self.build_started.exists(), "plugin build did not start")
             started = json.loads(self.build_started.read_text())
@@ -265,14 +275,10 @@ class PublicStubBuildTests(unittest.TestCase):
             with self.assertRaises(ProcessLookupError):
                 os.kill(child_pid, 0)
         finally:
+            release.close()
             if helper.poll() is None:
                 helper.kill()
                 helper.communicate(timeout=5)
-            if child_pid is not None:
-                try:
-                    os.kill(child_pid, signal.SIGTERM)
-                except ProcessLookupError:
-                    pass
 
 
 if __name__ == "__main__":
