@@ -1,13 +1,14 @@
-# 번역 기여 안내
+# 번역 제보 및 개발 안내
 
 이 프로젝트는 Peglin 개발사 및 배급사와 무관한 비공식 커뮤니티 패치입니다.
-번역과 용어에 관한 질문은 이 저장소에서 다룹니다. 프로젝트와 기여자는 패치의
-번역을 확인하기 위해 개발사, 배급사, 공식 지원 또는 공식 커뮤니티에 직접
-문의하거나 다른 사람에게 문의를 부탁하지 않습니다. 확보한 자료와 지원 빌드의
+번역과 용어에 관한 질문은 이 저장소에서 다룹니다. 패치의 번역을 확인하기 위해
+개발사, 배급사, 공식 지원 또는 공식 커뮤니티에 직접 문의하거나 다른 사람에게
+문의를 부탁하지 않습니다. 확보한 자료와 지원 빌드의
 플레이만으로 확인하기 어려운 문구는 이 저장소에 근거와 함께 기록하고 초안으로 둡니다.
 
-Peglin을 플레이하면서 발견한 번역 문제와 기능 요청은 이슈로 제보할 수
-있습니다. 외부 Pull Request는 받지 않으며, 변경은 관리자와 승인된 자동화가 담당합니다.
+관리자 한 명이 AI의 도움을 받아 제보를 검토하고 변경을 반영합니다. 승인된 자동화는
+내부 개발 절차를 지원합니다. 번역 문제와 기능 요청은 이슈로 알려 주세요.
+외부 Pull Request와 코드·CSV 패치는 받지 않습니다.
 현재 번역 개선은 실제 플레이에서 확인한 사용자 제보를 바탕으로 진행합니다.
 코드나 개발 도구를 몰라도 이슈로 편하게 알려 주세요. 번역 수정안을 몰라도 문제를
 제보할 수 있습니다.
@@ -47,10 +48,9 @@ Peglin을 플레이하면서 발견한 번역 문제와 기능 요청은 이슈�
 
 ## 관리자 내부 Pull Request 절차
 
-번역은 범주별 `translation/terms/<slug>.csv` 파일에서 관리합니다. 수정할 문구가
-들어 있는 CSV를 찾아 필요한 행만 바꿔 주세요. 일반적인 번역 PR에서는 이 CSV
-파일 외의 소스 잠금 파일, 용어집, 프로그램 코드와 GitHub Actions workflow를
-수정하지 않습니다.
+관리자는 범주별 `translation/terms/<slug>.csv` 파일에서 수정할 문구를 찾고 필요한
+행만 바꿉니다. 일반적인 번역 PR에서는 이 CSV 파일 외의 소스 잠금 파일, 용어집,
+프로그램 코드와 GitHub Actions workflow를 수정하지 않습니다.
 
 CSV는 UTF-8이며 열 순서와 이름을 그대로 유지합니다.
 
@@ -72,9 +72,8 @@ Term,Translation,Status,ReviewedBuildId,Comment
 큰따옴표로 감싸고, 셀 안의 큰따옴표는 두 번 씁니다. `{0}`, `%s`, 태그와 기존
 줄바꿈은 지우거나 바꾸지 않습니다.
 
-PR 설명에는 수정한 `Term`과 파일 경로, 변경 전후 문구, 게임에서 확인한 위치를
-적어 주세요. 여러 문구를 한 번에 수정할 때도 서로 관련된 변경만 한 PR에
-포함하면 검토하기 쉽습니다.
+관리자는 PR 설명에 수정한 `Term`과 파일 경로, 변경 전후 문구, 게임에서 확인한
+위치를 적습니다. 서로 관련된 변경을 한 PR에 묶어 검토합니다.
 
 ## 저장소에 포함하면 안 되는 자료
 
@@ -421,5 +420,5 @@ the runner Python, manifest parser or dependency order changes; review every
 remaining inline block when its policy, permissions, source, outputs or
 external command changes. `candidate.py` invokes `dotnet` through an argument
 list; `verify_release_source.py` and the publisher likewise invoke `gh` without
-shell interpolation. The contributor's manual `git fetch/tag/push` example
+shell interpolation. The maintainer's manual `git fetch/tag/push` example
 above is a human release action, not a CI script.

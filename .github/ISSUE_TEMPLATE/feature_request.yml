@@ -3,6 +3,12 @@ description: Request new or improved behavior.
 title: "[Feature]: "
 labels: ["enhancement"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the problem and the behavior you would like to see. The maintainer
+        reviews requests and implements accepted changes with AI assistance.
+        Please keep code and CSV patches out of the report.
   - type: textarea
     id: problem
     attributes:
