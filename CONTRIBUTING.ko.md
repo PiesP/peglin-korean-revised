@@ -101,6 +101,20 @@
 설치된 게임과의 대조와 경고 검토는 관리자가 맡습니다. 공개 CI는 저장소의 원문 잠금
 정보와 번역 파일을 검사하고, 릴리스 워크플로는 게시 전에 배포 파일도 검증합니다.
 
+### 버전별 한국어 안내
+
+릴리스 파일을 만들면 설치 ZIP에 넣을 `README.md`와 GitHub 릴리스 본문으로 사용할
+`release-notes.md`가 자동으로 생성됩니다. 저장소의 README는 최신 정식판과 전체
+릴리스 목록으로 연결되며 배포할 때 자동으로 커밋하지 않습니다.
+
+변경 사항이나 주의할 점을 따로 안내하려면 태그를 만들기 전에
+`docs/release-changes/<전체 태그>.ko.md`에 공개할 한국어 문단이나 목록만 작성하고
+해당 버전의 PR에서 검토하세요. 예를 들어 `peglin-ko-v1.2.0-rc.1`에는
+`docs/release-changes/peglin-ko-v1.2.0-rc.1.ko.md`만 사용합니다.
+제목과 설치 안내는 자동으로 들어갑니다. 파일이 없거나 비어 있으면 해당 태그까지의
+변경 기록을 연결합니다. 시험판 설명은 정식판에 복사되지 않습니다.
+[첫 정식판의 안내](docs/github-release.ko.md)는 당시 공개한 본문을 보관한 자료입니다.
+
 ## 관리자 내부 Pull Request 절차
 
 관리자는 범주별 `translation/terms/<slug>.csv` 파일에서 수정할 문구를 찾고 필요한
@@ -282,7 +296,7 @@ file. Both public-stub and CodeQL C# phases print and verify the selected SDK.
 | `peglin-l10n build-patch` | Validate translations against a local game snapshot; `cli.py`, `patching.py`, `validation.py` | Same local game | Game, translations, glossary, snapshot/output paths; writes snapshot and overlay JSON; package tests |
 | `peglin-l10n build-candidate` | Build the plugin and install ZIP from a local game; `cli.py`, `candidate.py` | Same local game, SDK from `global.json`, locked NuGet inputs | Game, plugin, source and output paths; invokes `dotnet`, writes snapshot, overlay and ZIP; package tests |
 | `peglin-l10n build-local-candidate` | Build a private draft install ZIP from sparse local edits; `local_candidate.py`, `candidate.py` | Trusted full checkout, matching Steam Peglin installation, POSIX file permissions | `--game-root`, `--edits`, `--output-dir`; reads the installed game and verifies the retained DLL, writes only the private ZIP; `test_local_candidate.py` |
-| `peglin-l10n build-release-candidate` | Build source-locked public files without a local game; `cli.py`, `release.py`, `candidate.py` | Python 3.14 maintenance runtime, default locked environment on Linux, tracked plugin DLL and source lock | Full source revision, reserved tag, translations, lock and output directory; writes overlay, ZIP, notices, manifest, notes and checksums. Optional `--footprint-report` writes a separate JSON report from a clean full-SHA checkout; `test_public_release.py` |
+| `peglin-l10n build-release-candidate` | Build source-locked public files without a local game; `cli.py`, `release.py`, `candidate.py`, `player_docs.py` | Python 3.14 maintenance runtime, default locked environment on Linux, tracked plugin DLL and source lock | Full source revision, reserved tag, translations, lock and output directory; writes overlay, ZIP, notices, manifest, notes and checksums. Optional `--footprint-report` writes a separate JSON report from a clean full-SHA checkout; `test_public_release.py` |
 | `peglin-l10n lint-overrides` | Lint public translation CSVs; `cli.py`, `validation.py` | Locked package environment | Translation directory; JSON summary on stdout and diagnostics on stderr, no writes; package tests and `validate.yml` |
 | `peglin-l10n validate` | Compare source snapshot and translations; `cli.py`, `validation.py` | Locked package environment and local snapshot | `--terms`, translations, glossary, optional source manifest; JSON summary and diagnostics, no writes; package tests |
 | `peglin-l10n diff` | Compare two snapshots; `cli.py`, `diffing.py` | Locked package environment and two local snapshots | `--old`, `--new`, optional `--output`; JSON stdout or report file; package tests |
@@ -390,8 +404,14 @@ parent directory. The command creates that directory exclusively, so a repeated
 build or a competing creator cannot overwrite a previous generation. Use a new
 path for each attempt, including a retry after failure. An invalid tag or review status is
 rejected before the directory is created. The tag alone sets `prerelease`.
-The aggregate `status` records translation review for either channel. A write
-failure or interruption may leave a partial directory. Preserve it for diagnosis
+The aggregate `status` records translation review for either channel.
+The ZIP README derives its build and counts from the packaged overlay and
+stays identical across tags for the same inputs. The release notes also include
+the tag, exact ZIP filename, source revision and optional public Korean
+highlights. The pinned publisher supplies the versioned Korean title and
+passes the same notes file to GitHub and the asset list.
+
+A write failure or interruption may leave a partial directory. Preserve it for diagnosis
 or remove it deliberately after inspection. Do not upload or publish it. The checksum
 list is written last and a generation is usable only after the command succeeds
 and the maintained artifact verifier accepts all seven files. An interruption

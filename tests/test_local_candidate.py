@@ -228,7 +228,12 @@ class LocalCandidateTests(unittest.TestCase):
                     PACKAGE_PLUGIN + "overlay.json",
                 },
             )
-            self.assertIn(b"Private local draft", archive.read("README.md"))
+            readme = archive.read("README.md").decode("utf-8")
+            self.assertIn("Private local draft", readme)
+            self.assertIn("공유하거나 배포하지 마세요", readme)
+            self.assertIn("수록 항목은 총 2개", readme)
+            self.assertNotIn("모두 수록", readme)
+            self.assertNotIn("/releases/download/", readme)
             overlay_bytes = archive.read(PACKAGE_PLUGIN + "overlay.json")
             overlay = json.loads(overlay_bytes)
             manifest = json.loads(archive.read(PACKAGE_PLUGIN + "manifest.json"))

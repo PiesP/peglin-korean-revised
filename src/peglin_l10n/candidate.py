@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from .player_docs import candidate_readme
 from .source_lock import (
     plugin_source_inputs_sha256,
     plugin_source_version,
@@ -52,96 +53,6 @@ def _run_dotnet(command: list[str], project_dir: Path) -> None:
         )
         tail = "\n".join(output.splitlines()[-80:])
         raise ValueError(f"Plugin build command failed with exit code {result.returncode}:\n{tail}")
-
-
-def _candidate_readme(overlay: dict[str, Any]) -> str:
-    terms = overlay["terms"]
-    coverage = f"이 패치에는 {len(terms):,}개 항목이 들어 있습니다. "
-    if all(entry.get("status") in ("draft", "approved") for entry in terms.values()):
-        approved = sum(entry["status"] == "approved" for entry in terms.values())
-        coverage += f"검수 승인 {approved:,}개, 초안 {len(terms) - approved:,}개입니다. "
-    review_note = (
-        "게임에서 아직 검수하지 않은 문구가 있습니다. 정식판에도 검수 전 문구가 포함될 수 있습니다. "
-        "원문 대조와 실제 플레이에서 발견한 사용자 제보를 바탕으로 문구를 다듬습니다.\n\n"
-        if overlay["status"] == "draft"
-        else "번역 문구는 승인 상태입니다. 이 패치 전체가 모든 게임 화면에서 검수되었다는 뜻은 아닙니다.\n\n"
-    )
-    return (
-        "# 페글린 한국어 번역 패치\n\n"
-        "Peglin 개발사 및 배급사와 무관한 비공식 커뮤니티 패치입니다. "
-        "패치 문의와 제보는 이 프로젝트의 저장소에서만 받습니다.\n\n"
-        "개발 과정에서 AI 도구의 도움을 받았습니다.\n\n"
-        "## 설치\n\n"
-        "1. Peglin을 종료합니다.\n"
-        "2. [Peglin용 BepInEx 팩](https://thunderstore.io/c/peglin/p/"
-        "BepInEx/BepInExPack_Peglin/)을 설치합니다. 수동 설치라면 압축을 푼 뒤 "
-        "`BepInExPack_Peglin` 폴더 안의 파일과 폴더를 `Peglin.exe`가 있는 곳으로 "
-        "옮깁니다. 모드 매니저 사용자는 선택한 Peglin 프로필에 팩을 설치합니다.\n"
-        "3. 게임을 한 번 실행한 다음 종료합니다. `BepInEx/config/BepInEx.cfg`를 "
-        "메모장으로 엽니다. 모드 매니저를 사용한다면 프로필 안의 같은 경로에 있는 "
-        "파일을 엽니다. `[Preloader.Entrypoint]` 항목의 `Type` 값을 "
-        "`MonoBehaviour`로 바꿉니다. 나머지 설정은 그대로 둡니다.\n\n"
-        "   ```ini\n"
-        "   Type = MonoBehaviour\n"
-        "   ```\n\n"
-        "4. 이 ZIP 파일을 `Peglin.exe`가 있는 폴더에 풉니다. 모드 매니저를 "
-        "사용한다면 선택한 Peglin 프로필 폴더에 설치하고 게임도 매니저에서 "
-        "실행합니다.\n"
-        "5. 게임을 실행하고 언어 설정에서 한국어를 선택합니다.\n\n"
-        "## 지원 빌드\n\n"
-        f"지원 대상은 Steam Build ID `{overlay['source']['steamBuildId']}`입니다. 해당 빌드의 "
-        "게임 파일 해시가 일치할 때만 번역을 적용합니다. 다른 빌드에서는 적용되지 않을 수 "
-        "있습니다.\n\n"
-        "## 수동 설치 후 폴더 구조\n\n"
-        "아래는 주요 경로만 표시한 예시입니다. 게임과 BepInEx 팩의 다른 파일 및 "
-        "폴더는 생략했습니다. 패치 ZIP에 들어 있는 안내와 라이선스 파일은 게임 "
-        "폴더 바로 아래에 함께 풀립니다.\n\n"
-        "```text\n"
-        "Peglin/                              (Peglin.exe가 있는 게임 폴더)\n"
-        "├── Peglin.exe\n"
-        "├── BepInEx/\n"
-        "│   ├── config/\n"
-        "│   │   └── BepInEx.cfg\n"
-        "│   └── plugins/\n"
-        "│       └── PeglinKoreanRevised/\n"
-        "│           ├── PeglinKoreanRevised.dll\n"
-        "│           ├── overlay.json\n"
-        "│           └── manifest.json\n"
-        "├── winhttp.dll                      (BepInEx 팩)\n"
-        "├── doorstop_config.ini              (BepInEx 팩)\n"
-        "├── doorstop_libs/                   (BepInEx 팩)\n"
-        "├── README.md                        (패치 설치 안내)\n"
-        "├── LICENSE\n"
-        "└── TRANSLATION-NOTICE.txt\n"
-        "```\n\n"
-        "업데이트하려면 게임을 종료하고 `BepInEx/plugins/"
-        "PeglinKoreanRevised` 폴더를 삭제한 뒤 최신 ZIP을 같은 위치에 풉니다.\n"
-        "제거할 때는 게임을 종료한 다음 같은 폴더를 삭제합니다.\n\n"
-        "게임 업데이트 후 번역이 나오지 않으면 [릴리스 목록]("
-        "https://github.com/PiesP/peglin-korean-revised/releases)에서 최신 패치를 "
-        "확인하세요. 설치나 실행 문제가 계속되면 [패치 문제 제보]("
-        "https://github.com/PiesP/peglin-korean-revised/issues/new?template="
-        "patch-problem.yml)를 이용해 주세요.\n\n"
-        "## 적용 상태 확인\n\n"
-        "수동 설치는 게임 폴더의 `BepInEx/LogOutput.log`, 모드 매니저는 실행에 "
-        "사용한 Peglin 프로필의 같은 경로에서 패치 메시지를 확인합니다. "
-        "`Loaded`는 파일을 읽었다는 뜻이며 적용 완료가 아닙니다. `Applied` 이후에도 "
-        "실제 한국어 문구를 확인하세요. 상태별 의미와 다음 조치는 "
-        "[적용 상태 확인과 문제 해결](https://github.com/PiesP/peglin-korean-revised/"
-        "blob/master/README.md#적용-상태-확인과-문제-해결)을 참고하세요. "
-        "제보에는 개인 경로와 정보를 가린 관련 메시지 몇 줄만 첨부하고, "
-        "전체 로그나 게임 파일은 올리지 마세요.\n\n"
-        "## 번역 상태\n\n"
-        f"{coverage}{review_note}"
-        "번역 문제는 [번역 제안 양식](https://github.com/PiesP/peglin-korean-revised/"
-        "issues/new?template=translation-suggestion.yml)으로 알려 주세요. 수정안을 몰라도 "
-        "괜찮습니다. 설치나 실행 문제는 [패치 문제 제보](https://github.com/PiesP/"
-        "peglin-korean-revised/issues/new?template=patch-problem.yml)를 이용해 주세요.\n\n"
-        "## 라이선스\n\n"
-        "프로젝트 코드와 도구에는 MIT 라이선스가 적용됩니다. 번역 자료는 MIT "
-        "범위에 포함되지 않습니다. 함께 제공된 LICENSE와 TRANSLATION-NOTICE.txt를 "
-        "확인해 주세요.\n"
-    )
 
 
 def _zip_timestamp_for_contents(
@@ -377,9 +288,7 @@ def _write_candidate(
     manifest_bytes = (json.dumps(package_manifest, ensure_ascii=False, indent=2) + "\n").encode(
         "utf-8"
     )
-    readme = _candidate_readme(overlay)
-    if private:
-        readme = "Private local draft. Keep this ZIP and its contents private.\n\n" + readme
+    readme = candidate_readme(overlay, private=private)
     _write_zip_atomically(
         archive_path,
         {
