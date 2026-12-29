@@ -107,12 +107,23 @@
 `release-notes.md`가 자동으로 생성됩니다. 저장소의 README는 최신 정식판과 전체
 릴리스 목록으로 연결되며 배포할 때 자동으로 커밋하지 않습니다.
 
-변경 사항이나 주의할 점을 따로 안내하려면 태그를 만들기 전에
-`docs/release-changes/<전체 태그>.ko.md`에 공개할 한국어 문단이나 목록만 작성하고
+별도 문안을 쓰지 않아도 GitHub에서 직전에 공개한 한국어 패치와 비교해 **달라진 점**을
+작성합니다. 정식판과 시험판 모두 비교 대상입니다. 작성 중인 릴리스, 현재 태그와
+버전 형식이 다른 태그는 제외합니다. 처음 실행된 릴리스 작업의 생성 시각을 기준으로
+삼아 같은 작업을 다시 실행해도 그 뒤에 공개된 버전을 잘못 고르지 않습니다.
+
+- 문구를 수정하거나 항목을 추가·제외한 경우 각각 개수와 주요 범주를 안내합니다.
+  이름을 확인할 수 있는 구슬·유물·적·상태 효과 설명은 짧은 예시도 표시합니다.
+- 게임 내 검수 상태만 달라진 경우는 문구 수정과 별도로 집계합니다.
+  지원 빌드와 게임 파일, 플러그인이 바뀌었는지도 안내합니다.
+- 비교할 이전 버전이 없으면 변경 기록을 연결합니다. 이전 버전의 파일을 받지
+  못하거나 검증에 실패하면 배포를 중단합니다.
+
+추가로 설명할 내용이 있으면 태그를 만들기 전에
+`docs/release-changes/<전체 태그>.ko.md`에 공개할 한국어 문단이나 목록을 적고
 해당 버전의 PR에서 검토하세요. 예를 들어 `peglin-ko-v1.2.0-rc.1`에는
-`docs/release-changes/peglin-ko-v1.2.0-rc.1.ko.md`만 사용합니다.
-제목과 설치 안내는 자동으로 들어갑니다. 파일이 없거나 비어 있으면 해당 태그까지의
-변경 기록을 연결합니다. 시험판 설명은 정식판에 복사되지 않습니다.
+`docs/release-changes/peglin-ko-v1.2.0-rc.1.ko.md`만 자동 요약 뒤에 덧붙입니다.
+시험판용 문안은 정식판에 복사되지 않습니다.
 [첫 정식판의 안내](docs/github-release.ko.md)는 당시 공개한 본문을 보관한 자료입니다.
 
 ## 관리자 내부 Pull Request 절차
@@ -296,7 +307,7 @@ file. Both public-stub and CodeQL C# phases print and verify the selected SDK.
 | `peglin-l10n build-patch` | Validate translations against a local game snapshot; `cli.py`, `patching.py`, `validation.py` | Same local game | Game, translations, glossary, snapshot/output paths; writes snapshot and overlay JSON; package tests |
 | `peglin-l10n build-candidate` | Build the plugin and install ZIP from a local game; `cli.py`, `candidate.py` | Same local game, SDK from `global.json`, locked NuGet inputs | Game, plugin, source and output paths; invokes `dotnet`, writes snapshot, overlay and ZIP; package tests |
 | `peglin-l10n build-local-candidate` | Build a private draft install ZIP from sparse local edits; `local_candidate.py`, `candidate.py` | Trusted full checkout, matching Steam Peglin installation, POSIX file permissions | `--game-root`, `--edits`, `--output-dir`; reads the installed game and verifies the retained DLL, writes only the private ZIP; `test_local_candidate.py` |
-| `peglin-l10n build-release-candidate` | Build source-locked public files without a local game; `cli.py`, `release.py`, `candidate.py`, `player_docs.py` | Python 3.14 maintenance runtime, default locked environment on Linux, tracked plugin DLL and source lock | Full source revision, reserved tag, translations, lock and output directory; writes overlay, ZIP, notices, manifest, notes and checksums. Optional `--footprint-report` writes a separate JSON report from a clean full-SHA checkout; `test_public_release.py` |
+| `peglin-l10n build-release-candidate` | Build source-locked public files without a local game; `cli.py`, `release.py`, `candidate.py`, `player_docs.py`, `release_changes.py` | Python 3.14 maintenance runtime, default locked environment on Linux, tracked plugin DLL and source lock | Full source revision, reserved tag, translations, lock and output directory; writes overlay, ZIP, notices, manifest, notes and checksums. Optional `--footprint-report` writes a separate JSON report from a clean full-SHA checkout; `test_public_release.py` |
 | `peglin-l10n lint-overrides` | Lint public translation CSVs; `cli.py`, `validation.py` | Locked package environment | Translation directory; JSON summary on stdout and diagnostics on stderr, no writes; package tests and `validate.yml` |
 | `peglin-l10n validate` | Compare source snapshot and translations; `cli.py`, `validation.py` | Locked package environment and local snapshot | `--terms`, translations, glossary, optional source manifest; JSON summary and diagnostics, no writes; package tests |
 | `peglin-l10n diff` | Compare two snapshots; `cli.py`, `diffing.py` | Locked package environment and two local snapshots | `--old`, `--new`, optional `--output`; JSON stdout or report file; package tests |
@@ -407,9 +418,26 @@ rejected before the directory is created. The tag alone sets `prerelease`.
 The aggregate `status` records translation review for either channel.
 The ZIP README derives its build and counts from the packaged overlay and
 stays identical across tags for the same inputs. The release notes also include
-the tag, exact ZIP filename, source revision and optional public Korean
-highlights. The pinned publisher supplies the versioned Korean title and
+the tag, exact ZIP filename, source revision, automatic comparison and
+optional public Korean highlights. The pinned publisher supplies the versioned Korean title and
 passes the same notes file to GitHub and the asset list.
+
+For an offline comparison, pass `--previous-release DIR` to
+`build-release-candidate`. Use the preceding release's verified
+`release-manifest.json` and standalone translation JSON in that directory.
+The CLI checks the overlay against the manifest before creating the release
+directory. It does not contact GitHub or attest the origin of local inputs.
+Without this input, a local preview uses the matching optional highlights
+or a link to the tag's history. The hosted workflow selects the input automatically.
+
+The read-only build job reads the original workflow run's creation time with
+`actions: read`. It selects the most recently published versioned release
+at or before that time, using the higher release ID to break a tie. It binds
+the previous immutable release to its annotated tag and commit, checks both
+JSON downloads against GitHub sizes and SHA-256 digests, and stages them
+outside the upload directory. The comparison uses exact term keys and displayed
+translations. It never copies previous text, arbitrary commit messages or
+maintainer comments into the generated summary.
 
 A write failure or interruption may leave a partial directory. Preserve it for diagnosis
 or remove it deliberately after inspection. Do not upload or publish it. The checksum
@@ -452,6 +480,7 @@ as a current runtime credential.
 | `python3 .github/scripts/build_public_stub_plugin.py plugin <reference-directory>` | Same system Python and .NET SDK, after CodeQL initialization for C#; checks the plugin lockfile and four public DLLs, restores and builds the plugin with a private temporary MSBuild target removed after use. | `test_public_stub_build.py`, hosted `csharp-build` and CodeQL C# jobs |
 | `python3 .github/scripts/run_osv_scan.py` | Ubuntu system Python 3.11 or newer and Docker in `security.yaml`; reads `RUNNER_TEMP`, `GITHUB_WORKSPACE`, `OSV_SCANNER_IMAGE`, and `GITHUB_OUTPUT`, removes stale SARIF, supplies an empty ignore policy, scans both lockfiles, validates the report structure and appends `report=true` for uploadable SARIF. Findings and operational failures remain nonzero; only a clean completed scan emits `policy=clean`. See the protected merge security policy above. | `test_osv_scan.py`, hosted OSV job |
 | `python3 .github/scripts/verify_release_source.py` | Source-eligibility job after read-only checkout and Python setup; reads tag, actor, source and repository environment, invokes `gh api` with inherited `GH_TOKEN`, and writes eligibility/source/tag/tag-object outputs. It never publishes. | `test_release_source_policy.py` |
+| `python3 .github/scripts/prepare_release_comparison.py` | Eligible tag builds only. Uses read-only `gh api` to select and stage two previous public JSON assets in runner temporary storage. Outputs the directory path or an empty value when no previous version exists. | `test_release_changes.py`, `test_release_workflow.py` |
 | `python3 .github/scripts/verify_release_artifacts.py` | Publication job, standard library only, from a reviewed immutable trusted checkout; reads downloaded current-run files and verified source/tag environment; appends release outputs only after every check passes. No candidate import/install or network call. | `test_release_artifact_verifier.py` |
 | `python3 .github/scripts/publish_release.py` | Publication job after successful artifact verification; uses inherited `GH_TOKEN`, rechecks the annotated tag object through `gh api`, then passes the verified seven assets to `gh release create` as an argument vector. | `test_release_publisher.py` |
 
@@ -484,7 +513,7 @@ Remaining workflow `run:` blocks are short shell adapters: checkout/setup action
 inputs are YAML; `python3` and `uv` commands start named helpers or package
 checks. The release-source step retains a `set -euo pipefail` guard around one
 Python command; the ineligible-source step emits a diagnostic and fails. The
-multi-line release-candidate command passes three environment values as
+multi-line release-candidate command passes four environment values as
 arguments. The OSV image digest and permissions remain in `security.yaml`.
 `security.yaml` and `csharp-build.yml` invoke the same Python build helper for
 locked public reference-stub and plugin builds. These hosted builds use public

@@ -150,7 +150,11 @@ class ReleaseWorkflowTests(unittest.TestCase):
             "if: needs.verify-release-source.result == 'success' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && needs.verify-release-source.outputs.eligible == 'true'))",
             build,
         )
-        for name in ("Build release files", "Upload release files"):
+        for name in (
+            "Prepare previous published translations",
+            "Build release files",
+            "Upload release files",
+        ):
             with self.subTest(step=name):
                 self.assertIn(
                     "if: github.event_name == 'push' && needs.verify-release-source.outputs.eligible == 'true'",
@@ -160,6 +164,24 @@ class ReleaseWorkflowTests(unittest.TestCase):
             "if: github.event_name == 'push' && needs.verify-release-source.outputs.eligible == 'true' && needs.build.result == 'success'",
             publish,
         )
+
+    def test_previous_release_is_prepared_only_for_the_read_only_tag_build(self) -> None:
+        workflow = WORKFLOW.read_text()
+        build = workflow.split("  build:\n", 1)[1].split("  publish:\n", 1)[0]
+        prepare = workflow_step("build", "Prepare previous published translations")
+        package = workflow_step("build", "Build release files")
+        self.assertIn("contents: read", build)
+        self.assertIn("actions: read", build)
+        self.assertNotIn(": write", build)
+        self.assertLess(build.index(prepare), build.index(package))
+        self.assertIn("id: previous", prepare)
+        self.assertIn("GH_TOKEN: ${{ github.token }}", prepare)
+        self.assertIn("needs.verify-release-source.outputs.release_tag", prepare)
+        self.assertIn("needs.verify-release-source.outputs.source_sha", prepare)
+        self.assertIn("run: python3 .github/scripts/prepare_release_comparison.py", prepare)
+        self.assertNotIn("GH_TOKEN", package)
+        self.assertIn("PREVIOUS_RELEASE: ${{ steps.previous.outputs.directory }}", package)
+        self.assertIn('--previous-release "$PREVIOUS_RELEASE"', package)
 
     def test_python_quality_gates_precede_package_validation(self) -> None:
         for workflow in (VALIDATE_WORKFLOW, WORKFLOW):

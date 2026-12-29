@@ -898,6 +898,44 @@ class ReleasePackagingTests(unittest.TestCase):
                     self.assertNotIn("이전 시험판(rc.2)", notes)
                     self.assertIn(f"/commits/{selected}", notes)
 
+    def test_previous_release_is_compared_before_optional_highlights(self) -> None:
+        previous = self.root / "previous"
+        terms = self.root / "translation/terms"
+
+        def build(tag, name, prior=None):
+            return build_release_candidate(
+                terms,
+                self.lock_path,
+                self.root,
+                "a" * 40,
+                self.root / name,
+                release_tag=tag,
+                plugin_source_inputs=self.plugin_inputs,
+                previous_release=prior,
+            )
+
+        original = build("peglin-ko-v1.0.0", "previous")
+        path = terms / "general.csv"
+        path.write_text(path.read_text().replace("피해 {0}", "대미지 {0}"))
+        tag = "peglin-ko-v1.0.1"
+        generated = build(tag, "generated", previous)
+        notes = generated["releaseNotes"].read_text()
+        self.assertIn("이전 정식판 v1.0.0", notes)
+        self.assertIn("한국어 문구 **1개**를 수정했습니다.", notes)
+        self.assertNotIn("/commits/", notes)
+        changes = self.root / "docs/release-changes"
+        changes.mkdir(parents=True)
+        (changes / f"{tag}.ko.md").write_text("용어를 통일했습니다.", encoding="utf-8")
+        annotated = build(tag, "annotated", previous)
+        marked = annotated["releaseNotes"].read_text()
+        self.assertLess(marked.index("이전 정식판 v1.0.0"), marked.index("용어를 통일했습니다."))
+        self.assertEqual(generated["candidate"].read_bytes(), annotated["candidate"].read_bytes())
+        self.assertEqual(generated["overlay"].read_bytes(), annotated["overlay"].read_bytes())
+        original["overlay"].write_bytes(original["overlay"].read_bytes() + b" ")
+        with self.assertRaisesRegex(ValueError, "overlay disagree"):
+            build(tag, "corrupt", previous)
+        self.assertFalse((self.root / "corrupt").exists())
+
     def test_future_notes_use_the_selected_build_archive_and_tag(self) -> None:
         tag = "peglin-ko-v2.3.4-rc.12"
         sha = "d" * 40

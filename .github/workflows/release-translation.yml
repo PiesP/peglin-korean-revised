@@ -82,6 +82,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      actions: read
     steps:
       - name: Check out verified commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -130,16 +131,26 @@ jobs:
         run: uv run --locked python -m unittest discover -s tests -v
       - name: Validate contributor data
         run: uv run --locked peglin-l10n lint-overrides
+      - name: Prepare previous published translations
+        if: github.event_name == 'push' && needs.verify-release-source.outputs.eligible == 'true'
+        id: previous
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.verify-release-source.outputs.release_tag }}
+          SOURCE_SHA: ${{ needs.verify-release-source.outputs.source_sha }}
+        run: python3 .github/scripts/prepare_release_comparison.py
       - name: Build release files
         if: github.event_name == 'push' && needs.verify-release-source.outputs.eligible == 'true'
         env:
           SOURCE_SHA: ${{ needs.verify-release-source.outputs.source_sha }}
           RELEASE_TAG: ${{ needs.verify-release-source.outputs.release_tag }}
+          PREVIOUS_RELEASE: ${{ steps.previous.outputs.directory }}
           OUTPUT_DIR: ${{ runner.temp }}/peglin-release
         run: >-
           uv run --locked peglin-l10n build-release-candidate
           --source-revision "$SOURCE_SHA"
           --release-tag "$RELEASE_TAG"
+          --previous-release "$PREVIOUS_RELEASE"
           --output-dir "$OUTPUT_DIR"
       - name: Upload release files
         if: github.event_name == 'push' && needs.verify-release-source.outputs.eligible == 'true'
