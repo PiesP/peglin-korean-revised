@@ -1,5 +1,5 @@
-name: 번역 문제 제보 또는 수정 제안
-description: 게임에서 발견한 번역 문제를 제보합니다. 수정안은 선택 사항입니다.
+name: 번역 및 표시 오류 제보 또는 수정 제안
+description: 오역, 미번역, 어색한 말투, 글자 잘림이나 깨짐을 알려 주세요. 수정안은 선택 사항입니다.
 title: "[번역] "
 body:
   - type: markdown
@@ -34,14 +34,14 @@ body:
     attributes:
       label: 용어 키
       description: 알고 있다면 번역 CSV의 Term 값을 정확히 적어 주세요.
-      placeholder: "예: MainMenu/Start"
+      placeholder: "예: Menu/Confirm"
     validations:
       required: false
   - type: input
     id: current-translation
     attributes:
       label: 게임에 표시된 문구
-      description: 문제를 발견한 한국어 문구를 적어 주세요.
+      description: 영어로 남은 문구도 그대로 적어 주세요. 글자가 보이지 않으면 화면에서 비어 있는 부분을 설명해 주세요.
     validations:
       required: true
   - type: textarea
@@ -55,7 +55,7 @@ body:
     id: context
     attributes:
       label: 문맥과 표시 위치
-      description: 어느 화면이나 상황에서 표시되는 문구인지 설명해 주세요.
+      description: 어느 화면이나 상황에서 표시되는지 알려 주세요. 글자가 잘리거나 깨지면 해상도와 화면 설정도 아는 범위에서 적어 주세요.
       placeholder: "예: 전투 보상 화면에서 유물을 선택할 때 표시됩니다."
     validations:
       required: true

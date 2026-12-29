@@ -174,12 +174,15 @@ def _release_notes(
     release_tag: str,
     source_revision: str,
     source_lock: dict[str, Any],
-    status: str,
+    overlay: dict[str, Any],
 ) -> bytes:
+    status = overlay["status"]
+    total = len(overlay["terms"])
+    approved = sum(entry["status"] == "approved" for entry in overlay["terms"].values())
     review_note = (
         "This prerelease contains draft translations. Some terms and game situations have not "
-        "been checked in play; complete scene coverage is not claimed. Future translation "
-        "changes will follow reports from actual play.\n\n"
+        "been checked in play. We use source comparisons and player reports to review "
+        "the wording.\n\n"
         if status == "draft"
         else "The translation data is approved. Approval does not imply a complete playthrough "
         "of every scene.\n\n"
@@ -204,7 +207,9 @@ def _release_notes(
         "questions and reports.\n\n"
         f"- Release tag: `{release_tag}`\n"
         f"- Translation status: `{status}`\n"
-        f"- Translation entries: {source_lock['translationCount']}\n"
+        f"- Source rows: {source_lock['sourceRowCount']}\n"
+        f"- Locked entries included: {total}/{source_lock['translationCount']}\n"
+        f"- In-game review: {approved} approved, {total - approved} draft\n"
         f"- Supported Steam build: `{source_lock['steamBuildId']}`\n"
         f"- Source revision: `{source_revision}`\n\n"
         f"{changes}"
@@ -304,7 +309,7 @@ def build_release_candidate(
     write_bytes_atomically(translation_notice_path, translation_notice_bytes)
 
     notes_path = output_dir / "release-notes.md"
-    notes_bytes = _release_notes(release_tag, source_revision, source_lock, overlay["status"])
+    notes_bytes = _release_notes(release_tag, source_revision, source_lock, overlay)
     write_bytes_atomically(notes_path, notes_bytes)
 
     artifacts = {
