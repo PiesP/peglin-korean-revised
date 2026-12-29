@@ -61,7 +61,7 @@ def _candidate_readme(overlay: dict[str, Any]) -> str:
         approved = sum(entry["status"] == "approved" for entry in terms.values())
         coverage += f"검수 승인 {approved:,}개, 초안 {len(terms) - approved:,}개입니다. "
     review_note = (
-        "번역 상태: 초안입니다. 일부 문구와 게임 상황은 실제 플레이로 확인되지 않았을 수 있습니다. "
+        "게임에서 아직 검수하지 않은 문구가 있습니다. 정식판에도 검수 전 문구가 포함될 수 있습니다. "
         "원문 대조와 실제 플레이에서 발견한 사용자 제보를 바탕으로 문구를 다듬습니다.\n\n"
         if overlay["status"] == "draft"
         else "번역 문구는 승인 상태입니다. 이 패치 전체가 모든 게임 화면에서 검수되었다는 뜻은 아닙니다.\n\n"

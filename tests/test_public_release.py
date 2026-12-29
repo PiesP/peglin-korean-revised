@@ -786,7 +786,9 @@ class ReleasePackagingTests(unittest.TestCase):
         release_notes = first_files["release-notes.md"].decode("utf-8")
         self.assertIn("Locked entries included: 1/1", release_notes)
         self.assertIn("In-game review: 0 approved, 1 draft", release_notes)
-        self.assertIn("This prerelease contains draft translations", release_notes)
+        self.assertIn("Release channel: Prerelease", release_notes)
+        self.assertIn("Translation review status: `draft`", release_notes)
+        self.assertIn("Some translations still await in-game review", release_notes)
         self.assertIn("Supported Steam build: `123`", release_notes)
         self.assertIn("issues/new?template=translation-suggestion.yml", release_notes)
         self.assertIn("issues/new?template=patch-problem.yml", release_notes)
@@ -824,7 +826,7 @@ class ReleasePackagingTests(unittest.TestCase):
         self.assertIn("├── README.md", package_readme)
         self.assertIn("└── TRANSLATION-NOTICE.txt", package_readme)
         self.assertIn("검수 승인 0개, 초안 1개", package_readme)
-        self.assertIn("번역 상태: 초안", package_readme)
+        self.assertIn("정식판에도 검수 전 문구가 포함될 수 있습니다", package_readme)
         self.assertIn("Steam Build ID `123`", package_readme)
         self.assertIn("실제 플레이에서 발견한 사용자 제보", package_readme)
         self.assertIn("issues/new?template=translation-suggestion.yml", package_readme)
@@ -855,6 +857,28 @@ class ReleasePackagingTests(unittest.TestCase):
             "peglin-ko-v1.0.0-rc.4", "a" * 40, self.lock, overlay
         ).decode("utf-8")
         self.assertNotIn("Changes since rc.2", later_notes)
+
+    def test_approved_catalog_can_ship_as_a_prerelease_without_draft_claims(self) -> None:
+        csv_path = self.root / "translation/terms/general.csv"
+        csv_path.write_text(csv_path.read_text().replace(",draft,,", ",approved,123,"))
+        root = self.root / "approved-rc"
+        paths = build_release_candidate(
+            csv_path.parent,
+            self.lock_path,
+            self.root,
+            "a" * 40,
+            root,
+            release_tag="peglin-ko-v1.0.0-rc.3",
+            plugin_source_inputs=self.plugin_inputs,
+        )
+        manifest = json.loads(paths["releaseManifest"].read_bytes())
+        self.assertIs(manifest["prerelease"], True)
+        self.assertEqual("approved", manifest["status"])
+        notes = (root / "release-notes.md").read_text()
+        self.assertIn("Release channel: Prerelease", notes)
+        self.assertIn("In-game review: 1 approved, 0 draft", notes)
+        self.assertNotIn("their draft review status", notes)
+        self.assertNotIn("await in-game review", notes)
 
     def test_optional_footprint_reconciles_zip_and_rejects_source_drift(self) -> None:
         (self.root / "pyproject.toml").write_text("[project]\nname = 'fixture'\n", encoding="utf-8")
@@ -1061,11 +1085,41 @@ class ReleasePackagingTests(unittest.TestCase):
                 )
                 self.assertEqual(0, accepted.returncode, accepted.stderr)
 
+    def test_stable_and_rc_preserve_the_same_draft_catalog(self) -> None:
+        outputs = []
+        for suffix, channel in (("", "Stable"), ("-rc.1", "Prerelease")):
+            with self.subTest(channel=channel):
+                root = self.root / channel
+                paths = build_release_candidate(
+                    self.root / "translation/terms",
+                    self.lock_path,
+                    self.root,
+                    "a" * 40,
+                    root,
+                    release_tag="peglin-ko-v1.0.0" + suffix,
+                    plugin_source_inputs=self.plugin_inputs,
+                )
+                manifest = json.loads(paths["releaseManifest"].read_bytes())
+                self.assertIs(manifest["prerelease"], bool(suffix))
+                self.assertEqual("draft", manifest["status"])
+                notes = (root / "release-notes.md").read_text()
+                self.assertIn(f"Release channel: {channel}", notes)
+                self.assertIn("In-game review: 0 approved, 1 draft", notes)
+                self.assertNotIn("This prerelease", notes)
+                entry = json.loads(paths["overlay"].read_bytes())["terms"]["Damage"]
+                self.assertEqual("draft", entry["status"])
+                self.assertNotIn("reviewedBuildId", entry)
+                outputs.append((paths["overlay"].read_bytes(), paths["candidate"].read_bytes()))
+        self.assertEqual(outputs[0], outputs[1])
+
     def test_release_rejects_invalid_status_and_destination_race_before_writing(self) -> None:
         output_dir = self.root / "release"
-        with self.assertRaisesRegex(ValueError, "Draft translations require"):
+        csv_path = self.root / "translation/terms/general.csv"
+        original = csv_path.read_text()
+        csv_path.write_text(original.replace(",draft,", ",stable,"))
+        with self.assertRaisesRegex(ValueError, "INVALID_OVERRIDE_STATUS"):
             build_release_candidate(
-                self.root / "translation" / "terms",
+                self.root / "translation/terms",
                 self.lock_path,
                 self.root,
                 "a" * 40,
@@ -1074,6 +1128,7 @@ class ReleasePackagingTests(unittest.TestCase):
                 plugin_source_inputs=self.plugin_inputs,
             )
         self.assertFalse(output_dir.exists())
+        csv_path.write_text(original)
 
         original_read = patching.read_translation_snapshot
 
@@ -1149,10 +1204,11 @@ class ReleasePackagingTests(unittest.TestCase):
             self.root,
             "abc123",
             self.root / "release",
-            release_tag="peglin-ko-v1.0.0-rc.1",
+            release_tag="peglin-ko-v1.0.0",
             plugin_source_inputs=self.plugin_inputs,
         )
         notes = (self.root / "release/release-notes.md").read_text()
+        self.assertIn("Release channel: Stable", notes)
         self.assertIn("Source rows: 3", notes)
         self.assertIn("Locked entries included: 2/2", notes)
         self.assertIn("In-game review: 1 approved, 1 draft", notes)

@@ -163,7 +163,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: PiesP/peglin-korean-revised
-          ref: 2eb2f06f1d2215efb419bcc9763166bc49326327
+          ref: bbda6a096c59d9e7c98c9da37f20f66a42aabc80
           path: .trusted-release
           persist-credentials: false
           sparse-checkout-cone-mode: false

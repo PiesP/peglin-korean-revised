@@ -307,7 +307,7 @@ class ClientCandidateTests(unittest.TestCase):
                 self.assertEqual("draft", manifest["status"])
                 self.assertEqual(1, manifest["translationCount"])
                 self.assertIn("fixture-build", readme)
-                self.assertIn("번역 상태: 초안입니다", readme)
+                self.assertIn("게임에서 아직 검수하지 않은 문구가 있습니다", readme)
                 self.assertEqual(
                     f"PeglinKoreanRevised-fixture-build-{original['source']['assetSha256'][:8]}.zip",
                     archive_path.name,
