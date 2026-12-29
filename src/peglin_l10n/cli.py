@@ -185,6 +185,10 @@ def _parser(*, private: bool = False) -> argparse.ArgumentParser:
         help="new release directory; an existing path is never reused",
     )
     release.add_argument(
+        "--previous-release",
+        help="directory containing the previous public release manifest and translation overlay",
+    )
+    release.add_argument(
         "--footprint-report",
         type=Path,
         help="write a source-bound size report outside the seven-file release directory",
@@ -429,6 +433,7 @@ def _run_build_release_candidate(args: argparse.Namespace) -> int:
             args.source_revision,
             args.output_dir,
             release_tag=args.release_tag,
+            previous_release=Path(args.previous_release) if args.previous_release else None,
             footprint_report=args.footprint_report,
         )
     except (OSError, ValueError, json.JSONDecodeError) as exc:

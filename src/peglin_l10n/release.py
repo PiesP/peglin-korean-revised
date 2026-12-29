@@ -22,6 +22,7 @@ from .candidate import (
 )
 from .patching import build_locked_overlay_document, write_locked_overlay_document
 from .player_docs import release_notes
+from .release_changes import compare_release
 from .release_tag import is_release_tag, validate_release_tag_status
 from .source_lock import (
     DEFAULT_PLUGIN_SOURCE_INPUTS,
@@ -192,6 +193,7 @@ def build_release_candidate(
     output_dir: Path,
     *,
     release_tag: str,
+    previous_release: Path | None = None,
     plugin_source_inputs: Iterable[str] = DEFAULT_PLUGIN_SOURCE_INPUTS,
     footprint_report: Path | None = None,
 ) -> dict[str, Path]:
@@ -237,6 +239,9 @@ def build_release_candidate(
     overlay = build_locked_overlay_document(terms_path, source_lock)
     prerelease = validate_release_tag_status(release_tag, overlay["status"])
     highlights = _release_highlights(project_root, release_tag)
+    if previous_release is not None:
+        comparison = compare_release(previous_release, release_tag, source_lock, overlay)
+        highlights = "\n\n".join(filter(None, (comparison, highlights)))
     output_dir.mkdir()
     overlay_path = output_dir / f"peglin-ko-{build_id}-{asset_hash[:8]}.json"
     write_locked_overlay_document(terms_path, overlay_path, overlay)
