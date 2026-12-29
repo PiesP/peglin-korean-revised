@@ -55,9 +55,14 @@ def _run_dotnet(command: list[str], project_dir: Path) -> None:
 
 
 def _candidate_readme(overlay: dict[str, Any]) -> str:
+    terms = overlay["terms"]
+    coverage = f"이 패치에는 {len(terms):,}개 항목이 들어 있습니다. "
+    if all(entry.get("status") in ("draft", "approved") for entry in terms.values()):
+        approved = sum(entry["status"] == "approved" for entry in terms.values())
+        coverage += f"검수 승인 {approved:,}개, 초안 {len(terms) - approved:,}개입니다. "
     review_note = (
         "번역 상태: 초안입니다. 일부 문구와 게임 상황은 실제 플레이로 확인되지 않았을 수 있습니다. "
-        "이후 개선은 실제 플레이에서 발견한 사용자 제보를 바탕으로 진행합니다.\n\n"
+        "원문 대조와 실제 플레이에서 발견한 사용자 제보를 바탕으로 문구를 다듬습니다.\n\n"
         if overlay["status"] == "draft"
         else "번역 문구는 승인 상태입니다. 이 패치 전체가 모든 게임 화면에서 검수되었다는 뜻은 아닙니다.\n\n"
     )
@@ -127,7 +132,7 @@ def _candidate_readme(overlay: dict[str, Any]) -> str:
         "제보에는 개인 경로와 정보를 가린 관련 메시지 몇 줄만 첨부하고, "
         "전체 로그나 게임 파일은 올리지 마세요.\n\n"
         "## 번역 상태\n\n"
-        f"{review_note}"
+        f"{coverage}{review_note}"
         "번역 문제는 [번역 제안 양식](https://github.com/PiesP/peglin-korean-revised/"
         "issues/new?template=translation-suggestion.yml)으로 알려 주세요. 수정안을 몰라도 "
         "괜찮습니다. 설치나 실행 문제는 [패치 문제 제보](https://github.com/PiesP/"

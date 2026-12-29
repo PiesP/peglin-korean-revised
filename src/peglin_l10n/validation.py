@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import json
 import re
+import unicodedata
 from collections import Counter
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
@@ -73,6 +74,104 @@ _CANONICAL_NAME_EXPECTATIONS = {
     # This lore reference names the separate rainbow slime, not the miniboss.
     "Enemies/slime_painbow_lore": "무지개 슬라임드롭",
 }
+
+
+# These are resource identifiers or intentionally wordless prompts in the locked table.
+_FONT_TERMS = {
+    "Assets/ChevyRay - Bird Seed SDF.lfs",
+    "Assets/ChevyRay - Bubble Time SDF.lfs",
+    "Assets/ChevyRay - Love Bug SDF.lfs",
+    "Assets/ChevyRay - Skullboy SDF.lfs",
+    "Assets/Silver SDF-lfs",
+}
+_WORDLESS_TEXT = {
+    "Challenges/mimics_are_more_common_desc": "???",
+    "Dialogue System/Conversation/Scenario.General.MirrorRemove/Entry/08/Dialogue Text": "???",
+    "Dialogue System/Conversation/Scenario.General.MirrorRemove/Entry/10/Dialogue Text": "...",
+    "Menu/three_question_marks": "???",
+}
+
+# Scope reviewed names and abbreviations to their actual use. Keep multiword names whole.
+_REVIEWED_LATIN = {
+    "Achievements/NEW_ACHIEVEMENT_16_20_NAME": ("IV",),
+    "Classes/character_feat_description_roundrel": ("IV",),
+    "Enemies/demon_wall_miniboss_dev": ("JRPG",),
+    "Enemies/leshy_boss_dev": ("v0.7.23", "v0.9.54"),
+    "Enemies/lightning_rod_castle_dev": ("UX",),
+    "Enemies/mole_plant_dev": ("orb",),
+    "Enemies/ruins_boss_dev": ("Animated Ruins", "QR", "QR"),
+    "Enemies/slime_crystal_dev": ("JRPG",),
+    "Enemies/slime_green_dev": ("JRPG",),
+    "language_incomplete_warning": ("Discord",),
+    "peglin_mechanic_description": ("Peggle", "Slay the Spire"),
+    "peglin_short_description": ("RPG",),
+    "peglin_supporter_dlc_desc": ("DLC",),
+    "Menu/credits_indieark": ("IndieArk",),
+    "Menu/steam_follow_message": ("Steam", "RNG"),
+    "Menu/vibration_label": ("HD",),
+    "Relics/ballusion_on_crit_name": ("C",),
+}
+
+
+# Each letter records one standalone variable or multiplier in the reviewed effect.
+# Korean can reorder them. Combinations such as XP and XX are separate words.
+_FORMULA_LETTERS = {
+    "multi_crit": "x",
+    "Orbs/buff_next_orb_drawn_stats": "XYXY",
+    "Orbs/buff_next_orbs_stats": "XYXY",
+    "Orbs/buff_next_orbs_stats2": "XYXY",
+    "Orbs/buff_next_orbs_stats_discard": "XYXY",
+    "Orbs/crit_buffs_regular_damage": "XYXY",
+    "Orbs/crit_damage_buffs_regular": "XYXY",
+    "Orbs/crit_damage_buffs_regular2": "XYXY",
+    "Orbs/damage_based_on_missing_health2": "XXX",
+    "Orbs/multiball_desc": "x",
+    "Orbs/regular_damage_buffs_crit": "XYXY",
+    "Orbs/regular_damage_buffs_crit2": "XYXY",
+    "Relics/damage_creates_damage_reduction_slime_desc": "XX",
+    "Relics/direct_damage_desc2": "X",
+    "Relics/gain_ballusion_from_enemy_dmg_desc": "XX",
+    "Relics/gain_ballusion_from_enemy_dmg_desc2": "XX",
+    "Relics/high_ballusion_guaranteed_crit_desc2": "x",
+    "Statuses/balance_desc": "XXX",
+    "Statuses/balltiplier_desc": "XX",
+    "Statuses/blind3_desc": "XX",
+    "Statuses/dexterity_desc": "XX",
+    "Statuses/dmg_limit_desc": "XX",
+    "Statuses/dodge_desc": "XX",
+    "Statuses/echo_desc": "XX",
+    "Statuses/exploitaball_desc": "XX",
+    "Statuses/finesse_desc": "XX",
+    "Statuses/lifelink_desc": "XX",
+    "Statuses/multiball_desc": "XX",
+    "Statuses/persist_desc": "XX",
+    "Statuses/player_blind_desc": "XX",
+    "Statuses/player_bramble_desc": "XX",
+    "Statuses/player_poison_desc": "XX",
+    "Statuses/player_strength_desc": "XXX",
+    "Statuses/poison_desc": "XX",
+    "Statuses/reflect_desc": "XX",
+    "Statuses/strength_desc": "XX",
+    "Statuses/transpherency2_desc": "XX",
+    "Statuses/transpherency_desc": "XX",
+    "Statuses/upgrade_slime_desc": "xx",
+}
+
+
+def _reviewed_korean(term: str, translation: str) -> bool:
+    if term in _FONT_TERMS:
+        return translation == "Silver SDF-ko-lfs"
+    if term in _WORDLESS_TEXT:
+        return translation == _WORDLESS_TEXT[term]
+
+    display = unicodedata.normalize("NFKC", TOKEN_PATTERN.sub(" ", translation))
+    if not re.search("[가-힣]", display):
+        return False
+    for fragment in _REVIEWED_LATIN.get(term, ()):
+        display = re.sub(
+            r"(?<![A-Za-z])" + re.escape(fragment) + r"(?![A-Za-z])", " ", display, count=1
+        )
+    return Counter(re.findall("[A-Za-z]+", display)) == Counter(_FORMULA_LETTERS.get(term, ""))
 
 
 @dataclass(frozen=True)
@@ -530,7 +629,16 @@ def validate_locked_translation_rows(
         else:
             status_counts[status] += 1
         reviewed_build = row["ReviewedBuildId"]
-        if status == "approved" and not reviewed_build:
+        if status == "draft" and reviewed_build:
+            issues.append(
+                Issue(
+                    "error",
+                    "DRAFT_REVIEWED_BUILD",
+                    "Draft translations must leave ReviewedBuildId empty.",
+                    term,
+                )
+            )
+        elif status == "approved" and not reviewed_build:
             issues.append(
                 Issue(
                     "error",
@@ -548,6 +656,7 @@ def validate_locked_translation_rows(
                     term,
                 )
             )
+        balanced = markup_is_balanced(translation)
         expected_tokens = metadata.get("protectedTokens")
         if not isinstance(expected_tokens, list):
             issues.append(
@@ -574,7 +683,16 @@ def validate_locked_translation_rows(
                         term,
                     )
                 )
-        if translation and not markup_is_balanced(translation):
+            elif translation.strip() and balanced and not _reviewed_korean(term, translation):
+                issues.append(
+                    Issue(
+                        "error",
+                        "UNREVIEWED_TRANSLATION_TEXT",
+                        "Check Korean text, reviewed names, formula variables and fixed resource or punctuation values.",
+                        term,
+                    )
+                )
+        if translation and not balanced:
             issues.append(
                 Issue(
                     "error",
@@ -662,6 +780,7 @@ def validate_locked_translation_rows(
         )
 
     return {
+        "lockedTerms": len(expected_keys),
         "overrides": len(rows),
         "draft": status_counts["draft"],
         "approved": status_counts["approved"],

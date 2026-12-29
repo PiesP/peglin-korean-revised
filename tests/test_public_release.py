@@ -30,6 +30,7 @@ from peglin_l10n.source_lock import (
 )
 from peglin_l10n.validation import (
     TRANSLATION_FIELDS,
+    lint_overrides,
     protected_tokens,
     read_translation_directory,
     validate,
@@ -167,6 +168,40 @@ class TranslationDirectoryTests(unittest.TestCase):
             {issue.code for issue in issues},
         )
 
+    def test_visible_text_exceptions_are_scoped_to_reviewed_terms(self) -> None:
+        for term, valid, invalid in (
+            ("Assets/Silver SDF-lfs", "Silver SDF-ko-lfs", "임의 글꼴"),
+            ("Menu/three_question_marks", "???", "..."),
+            ("Menu/Test", "시작", "???"),
+            ("Menu/Test", "시작", "Silver SDF-ko-lfs"),
+            ("Menu/Test", "시작", "Steam 시작"),
+            ("Menu/steam_follow_message", "Steam에서 RNG 팔로우", "Steam에서 Follow"),
+            ("Menu/steam_follow_message", "Steam에서 팔로우", "SteamSteam 팔로우"),
+            ("peglin_mechanic_description", "『Slay the Spire』처럼", "the 게임"),
+            ("Orbs/dagger_name", "단구", "단구 x Y X X"),
+            ("Statuses/echo_desc", "메아리 X로 X% 추가", "메아리 X로 추가"),
+            ("Statuses/echo_desc", "메아리 X로 X% 추가", "메아리 XX로 추가"),
+            ("Statuses/echo_desc", "메아리 X로 X% 추가", "메아리 X로 X% 추가 X"),
+            ("Orbs/crit_buffs_regular_damage", "X와 X, Y와 Y", "X와 Y, X와 X"),
+            ("Statuses/test", "<style=hit>명중</style>", "<style=hit>명중 XP</style>"),
+        ):
+            with self.subTest(term=term, invalid=invalid):
+                lock = {
+                    "terms": {
+                        term: {
+                            "file": "general.csv",
+                            "sourceFingerprint": "a" * 64,
+                            "protectedTokens": protected_tokens(valid),
+                        }
+                    }
+                }
+                for text, expected in ((valid, []), (invalid, ["UNREVIEWED_TRANSLATION_TEXT"])):
+                    self._write_csv(
+                        "general.csv", [{"Term": term, "Translation": text, "Status": "draft"}]
+                    )
+                    _, issues = validate_locked_translations(self.terms, lock)
+                    self.assertEqual(expected, [issue.code for issue in issues])
+
     def test_review_warnings_are_specific_and_do_not_fail_lint(self) -> None:
         cases = [
             (
@@ -227,17 +262,17 @@ class TranslationDirectoryTests(unittest.TestCase):
             (
                 "Relics/mental_mantle_desc",
                 "relics.csv",
-                '<sprite name="PEG>',
+                '페그 <sprite name="PEG>',
             ),
             (
                 "Relics/lifesteal_peg_hit_desc",
                 "relics.csv",
-                "<sprite name=PEG>",
+                "페그 <sprite name=PEG>",
             ),
             (
                 "Relics/valid_sprite_tag",
                 "relics.csv",
-                '<sprite name="PEG">',
+                '페그 <sprite name="PEG">',
             ),
         ]
         rows_by_file: dict[str, list[dict[str, str]]] = {}
@@ -320,9 +355,8 @@ class TranslationDirectoryTests(unittest.TestCase):
                 "<style=heal2>Steal</style> <style=damage>1 health</style> "
                 "from the targeted enemy for every {[INFERNAL_PEGS]} "
                 '<sprite name="PEG> <style=activate>Activated</style>.',
-                "<style=heal2>흡수</style> <style=damage>체력 1</style> "
-                "from the targeted enemy for every {[INFERNAL_PEGS]} "
-                '<sprite name="PEG"> <style=activate>활성화</style>.',
+                '<sprite name="PEG">를 {[INFERNAL_PEGS]}개 <style=activate>활성화</style>할 때마다 '
+                "대상에게서 <style=damage>체력 1</style>을 <style=heal2>흡수</style>합니다.",
             ),
             (
                 "Relics/mental_mantle_desc",
@@ -330,9 +364,8 @@ class TranslationDirectoryTests(unittest.TestCase):
                 "Immediately deal <style=damage>1 damage</style> to the targeted "
                 'enemy for every {[DAMAGE_ON_PEG_COUNT]} <sprite name="PEG> '
                 "<style=activate>Activated</style>.",
-                "Immediately deal <style=damage>1 damage</style> to the targeted "
-                'enemy for every {[DAMAGE_ON_PEG_COUNT]} <sprite name="PEG"> '
-                "<style=activate>활성화</style>.",
+                '<sprite name="PEG">를 {[DAMAGE_ON_PEG_COUNT]}개 <style=activate>활성화</style>할 때마다 '
+                "대상에게 즉시 <style=damage>대미지 1</style>을 줍니다.",
             ),
         ]
         rows = []
@@ -751,6 +784,8 @@ class ReleasePackagingTests(unittest.TestCase):
             first_files["release-notes.md"].decode("utf-8"),
         )
         release_notes = first_files["release-notes.md"].decode("utf-8")
+        self.assertIn("Locked entries included: 1/1", release_notes)
+        self.assertIn("In-game review: 0 approved, 1 draft", release_notes)
         self.assertIn("This prerelease contains draft translations", release_notes)
         self.assertIn("Supported Steam build: `123`", release_notes)
         self.assertIn("issues/new?template=translation-suggestion.yml", release_notes)
@@ -788,6 +823,7 @@ class ReleasePackagingTests(unittest.TestCase):
         self.assertIn("├── Peglin.exe", package_readme)
         self.assertIn("├── README.md", package_readme)
         self.assertIn("└── TRANSLATION-NOTICE.txt", package_readme)
+        self.assertIn("검수 승인 0개, 초안 1개", package_readme)
         self.assertIn("번역 상태: 초안", package_readme)
         self.assertIn("Steam Build ID `123`", package_readme)
         self.assertIn("실제 플레이에서 발견한 사용자 제보", package_readme)
@@ -804,8 +840,9 @@ class ReleasePackagingTests(unittest.TestCase):
         )
 
     def test_rc3_notes_describe_runtime_delta_without_claiming_translation_review(self) -> None:
+        overlay = patching.build_locked_overlay_document(self.root / "translation/terms", self.lock)
         notes = release._release_notes(
-            "peglin-ko-v1.0.0-rc.3", "a" * 40, self.lock, "draft"
+            "peglin-ko-v1.0.0-rc.3", "a" * 40, self.lock, overlay
         ).decode("utf-8")
         self.assertIn("Changes since rc.2", notes)
         self.assertIn("one snapshot of the overlay file", notes)
@@ -815,7 +852,7 @@ class ReleasePackagingTests(unittest.TestCase):
         self.assertIn("prior coherent release ZIP", notes)
         self.assertIn("Only the recorded Windows game build is supported", notes)
         later_notes = release._release_notes(
-            "peglin-ko-v1.0.0-rc.4", "a" * 40, self.lock, "draft"
+            "peglin-ko-v1.0.0-rc.4", "a" * 40, self.lock, overlay
         ).decode("utf-8")
         self.assertNotIn("Changes since rc.2", later_notes)
 
@@ -1057,6 +1094,70 @@ class ReleasePackagingTests(unittest.TestCase):
                     plugin_source_inputs=self.plugin_inputs,
                 )
         self.assertEqual("preserve", (output_dir / "other-owner.txt").read_text(encoding="utf-8"))
+
+    def test_incomplete_text_and_stale_review_metadata_stop_public_outputs(self) -> None:
+        terms = self.root / "translation/terms"
+        csv_path = terms / "general.csv"
+        original = csv_path.read_text()
+        for text, status, build, diagnostic in (
+            ("Damage {0}", "draft", "", "UNREVIEWED_TRANSLATION_TEXT"),
+            ("피해 Ｄａｍａｇｅ {0}", "draft", "", "UNREVIEWED_TRANSLATION_TEXT"),
+            ("{0}", "approved", "123", "UNREVIEWED_TRANSLATION_TEXT"),
+            ("피해 {0}", "draft", "123", "DRAFT_REVIEWED_BUILD"),
+            ("피해 {0}", "approved", "", "OVERRIDE_BUILD_UNBOUND"),
+            ("피해 {0}", "approved", "124", "OVERRIDE_BUILD_MISMATCH"),
+        ):
+            with self.subTest(text=text, status=status, build=build):
+                csv_path.write_text(
+                    original.replace("피해 {0},draft,,", f"{text},{status},{build},")
+                )
+                summary, issues = lint_overrides(terms)
+                self.assertEqual(1, summary["errors"])
+                self.assertEqual([(diagnostic, "Damage")], [(i.code, i.term) for i in issues])
+                with self.assertRaisesRegex(ValueError, diagnostic):
+                    create_locked_overlay_patch(terms, self.lock, self.root / "overlay.json")
+                with self.assertRaisesRegex(ValueError, diagnostic):
+                    build_release_candidate(
+                        terms,
+                        self.lock_path,
+                        self.root,
+                        "abc123",
+                        self.root / "release",
+                        release_tag="peglin-ko-v1.0.0-rc.1",
+                        plugin_source_inputs=self.plugin_inputs,
+                    )
+                self.assertFalse((self.root / "overlay.json").exists())
+                self.assertFalse((self.root / "release").exists())
+
+    def test_complete_catalog_can_still_have_pending_in_game_reviews(self) -> None:
+        terms = self.root / "translation/terms"
+        self.lock["sourceRowCount"] = 3
+        self.lock["translationCount"] = 2
+        self.lock["terms"]["Attack"] = self.lock["terms"]["Damage"].copy()
+        self._write_lock()
+        with (terms / "general.csv").open("a") as stream:
+            stream.write("Attack,공격 {0},approved,123,\n")
+        summary, issues = lint_overrides(terms)
+        self.assertEqual([], issues)
+        self.assertEqual(
+            (2, 2, 1, 1),
+            tuple(summary[k] for k in ("lockedTerms", "overrides", "draft", "approved")),
+        )
+        paths = build_release_candidate(
+            terms,
+            self.lock_path,
+            self.root,
+            "abc123",
+            self.root / "release",
+            release_tag="peglin-ko-v1.0.0-rc.1",
+            plugin_source_inputs=self.plugin_inputs,
+        )
+        notes = (self.root / "release/release-notes.md").read_text()
+        self.assertIn("Source rows: 3", notes)
+        self.assertIn("Locked entries included: 2/2", notes)
+        self.assertIn("In-game review: 1 approved, 1 draft", notes)
+        with zipfile.ZipFile(paths["candidate"]) as archive:
+            self.assertIn("검수 승인 1개, 초안 1개", archive.read("README.md").decode())
 
     def test_locked_overlay_rejects_escaped_and_unmatched_placeholder_braces(self) -> None:
         terms = self.root / "translation" / "terms"

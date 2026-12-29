@@ -3,11 +3,23 @@
 Peglin의 한국어 문장을 더 자연스럽고 이해하기 쉽게 다듬는 비공식 커뮤니티
 패치입니다. Peglin 개발사 및 배급사와 무관하게 독립적으로 운영됩니다.
 BepInEx 플러그인으로 작동하며 게임 파일을 직접 바꾸지 않습니다.
-이 프로젝트는 개발 과정에서 AI 도구의 도움을 받았습니다.
+개발과 번역, 검수, 테스트, 문서 작성에 AI를 사용했습니다.
 
-현재 공개본은 번역 검수 상태가 `draft`인 시험판입니다. 일부 문구와 게임 상황은 실제
-플레이로 확인되지 않았을 수 있습니다. 모든 화면의 번역을 검수했다고 주장하지 않으며,
-이후 개선은 실제 플레이에서 발견한 사용자 제보를 바탕으로 진행합니다.
+## 번역 범위와 검수 현황
+
+Steam 빌드 **22988052**의 메뉴, 구슬, 유물, 대화 등 번역 대상 **1,899개를 모두 수록**했습니다.
+게임 번역 표 1,912행 중 영어 원문이 비어 있는 13행은 제외했습니다. 수록 항목에는
+한국어 글꼴을 지정하는 5개와 기호만 표시하는 4개도 포함됩니다. 이미지 안의 글자나
+번역 표 밖의 문구, 다른 모드가 추가한 내용은 이 집계에 포함되지 않습니다.
+
+현재 공개본은 **시험판**입니다. 저장소의 1,899개 항목은 모두 초안이며, 지원 빌드에서
+표시와 동작을 확인해 검수 승인한 항목은 아직 없습니다. 원문 대조와 플레이 제보를
+바탕으로 번역을 다듬고 있습니다.
+
+[범주별 번역 파일 14개](translation/terms)에서 한국어 문구로 검색할 수 있습니다.
+`Term`은 항목을 찾는 키이고 `Translation`은 패치에 넣는 문구입니다.
+저장소의 수정 사항은 설치용 ZIP보다 먼저 반영될 수 있습니다.
+[번역과 검수 기준](CONTRIBUTING.ko.md#번역과-검수-기준)에서 각 단계의 조건을 확인하세요.
 
 ## 패치 받기
 
@@ -130,7 +142,9 @@ Peglin을 종료한 다음 게임 폴더(또는 모드 매니저 프로필)에�
 패치에 관한 문의와 제보는 이 프로젝트의 저장소에서만 받습니다. 번역 개선을
 위해 Peglin 공식 지원이나 공식 커뮤니티에 문의하지 않습니다.
 
-번역 문제는 [번역 수정 제안](https://github.com/PiesP/peglin-korean-revised/issues/new?template=translation-suggestion.yml),
+[기존 제보](https://github.com/PiesP/peglin-korean-revised/issues?q=is%3Aissue)를 검색해 같은 문제가 있으면 댓글로 상황을 덧붙여 주세요.
+
+오역, 미번역, 어색한 말투, 글자 잘림이나 깨짐은 [번역 및 표시 오류 제보](https://github.com/PiesP/peglin-korean-revised/issues/new?template=translation-suggestion.yml),
 설치나 실행 문제는 [패치 문제 제보](https://github.com/PiesP/peglin-korean-revised/issues/new?template=patch-problem.yml)로
 알려 주세요. 수정안을 몰라도 화면에 표시된 문구와 상황을 제보할 수 있습니다.
 [기능 요청](https://github.com/PiesP/peglin-korean-revised/issues/new?template=feature_request.yml)도 이슈로 받습니다.
