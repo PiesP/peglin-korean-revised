@@ -63,7 +63,7 @@ def release_argv(
         "--target",
         source_sha,
         "--title",
-        f"Peglin Korean Revised {tag.removeprefix('peglin-ko-')}",
+        f"페글린(Peglin) 비공식 한국어 패치 {tag.removeprefix('peglin-ko-')}",
         "--notes-file",
         str(root / "release-notes.md"),
     ]

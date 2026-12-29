@@ -76,7 +76,7 @@ class ReleasePublisherTests(unittest.TestCase):
                 "--target",
                 SOURCE_SHA,
                 "--title",
-                "Peglin Korean Revised v1.0.0-rc.1",
+                "페글린(Peglin) 비공식 한국어 패치 v1.0.0-rc.1",
                 "--notes-file",
                 str(self.root / "release-notes.md"),
                 "--prerelease",
@@ -98,7 +98,7 @@ class ReleasePublisherTests(unittest.TestCase):
         self.publish(prerelease=False)
         self.assertEqual(2, len(self.calls))
         self.assertNotIn("--prerelease", self.calls[1])
-        self.assertIn("Peglin Korean Revised v1.0.0", self.calls[1])
+        self.assertIn("페글린(Peglin) 비공식 한국어 패치 v1.0.0", self.calls[1])
 
     def test_changed_annotated_tag_object_blocks_release(self) -> None:
         # The same peeled source commit is still selected; only the tag object moved.
