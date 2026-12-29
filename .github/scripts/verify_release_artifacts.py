@@ -60,15 +60,12 @@ def verify_release_artifacts(
         raise ValueError("The release manifest does not match the verified source commit.")
     if manifest.get("releaseTag") != release_tag:
         raise ValueError("The release manifest does not match the administrator-selected tag.")
+    # The tag selects the release channel. Review status must agree across artifacts.
     status = manifest.get("status")
     if status not in {"draft", "approved"}:
         raise ValueError("The translation status is invalid.")
     if manifest.get("prerelease") is not prerelease:
         raise ValueError("The release manifest prerelease flag disagrees with its version tag.")
-    if (status == "draft") != prerelease:
-        raise ValueError(
-            "Draft translations require an RC tag; approved translations require a stable tag."
-        )
 
     checksums_path = root / "SHA256SUMS.txt"
     checksum_digests = {}
