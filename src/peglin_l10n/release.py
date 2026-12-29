@@ -21,7 +21,8 @@ from .candidate import (
     validate_package_build_id,
 )
 from .patching import build_locked_overlay_document, write_locked_overlay_document
-from .release_tag import is_prerelease_tag, is_release_tag, validate_release_tag_status
+from .player_docs import release_notes
+from .release_tag import is_release_tag, validate_release_tag_status
 from .source_lock import (
     DEFAULT_PLUGIN_SOURCE_INPUTS,
     RETAINED_RUNTIME_RECEIPT,
@@ -170,72 +171,17 @@ def _assert_report_source(project_root: Path, source_revision: str) -> None:
         raise ValueError("Footprint report requires the exact clean checked-out source SHA.")
 
 
-def _release_notes(
-    release_tag: str,
-    source_revision: str,
-    source_lock: dict[str, Any],
-    overlay: dict[str, Any],
-) -> bytes:
-    status = overlay["status"]
-    total = len(overlay["terms"])
-    approved = sum(entry["status"] == "approved" for entry in overlay["terms"].values())
-    channel = "Prerelease" if is_prerelease_tag(release_tag) else "Stable"
-    review_note = (
-        "Some translations still await in-game review. The release channel does not "
-        "certify individual entries or complete scene coverage.\n\n"
-        if status == "draft"
-        else "The translation data is approved. Approval does not imply a complete playthrough "
-        "of every scene.\n\n"
-    )
-    release_url = "https://github.com/PiesP/peglin-korean-revised/releases/tag/" + release_tag
-    changes = (
-        "## Changes since rc.2\n\n"
-        "- The plugin verifies and parses one snapshot of the overlay file, so a replacement "
-        "during startup cannot pair parsed translations with another file's digest.\n"
-        "- Startup reports a successful first application correctly when a localization "
-        "callback or scene update applies translations before initial polling completes.\n"
-        "- Runtime session ownership and failed-startup handling were tightened. Candidate "
-        "packaging and source checks now bind the plugin and release files more strictly.\n"
-        "- Translation rows, their draft review status, and supported game build are unchanged.\n\n"
-        if release_tag == "peglin-ko-v1.0.0-rc.3" and not approved
-        else ""
-    )
-    return (
-        f"# Peglin Korean Revised {release_tag.removeprefix('peglin-ko-')}\n\n"
-        "This is an independent, unofficial community patch with no affiliation with "
-        "Peglin's developers or publisher. Use this project's issue forms for all patch "
-        "questions and reports.\n\n"
-        f"- Release tag: `{release_tag}`\n"
-        f"- Release channel: {channel}\n"
-        f"- Translation review status: `{status}`\n"
-        f"- Source rows: {source_lock['sourceRowCount']}\n"
-        f"- Locked entries included: {total}/{source_lock['translationCount']}\n"
-        f"- In-game review: {approved} approved, {total - approved} draft\n"
-        f"- Supported Steam build: `{source_lock['steamBuildId']}`\n"
-        f"- Source revision: `{source_revision}`\n\n"
-        f"{changes}"
-        "The patch applies Korean translations in memory only after the supported game files "
-        "match their recorded hashes. It does not modify game files.\n\n"
-        "## Scope and limitations\n\n"
-        f"{review_note}"
-        "Only the recorded Windows game build is supported. Steam/DLC, physical GPU and audio "
-        "behavior, callback-first timing in the game, and a full playthrough have not been "
-        "qualified for this candidate.\n\n"
-        "## Install, update, remove and rollback\n\n"
-        f"Download `PeglinKoreanRevised-*.zip` from this release's [asset list]({release_url}). "
-        "The auto-generated GitHub source ZIP and standalone JSON overlay are not install "
-        "packages. Close the game before changing files. On update, remove only "
-        "`BepInEx/plugins/PeglinKoreanRevised`, then extract the new install ZIP in the same "
-        "game/profile directory. Remove that plugin directory to uninstall; keep BepInEx and "
-        "its settings if other mods use them. To roll back, repeat the update steps with the "
-        "prior coherent release ZIP. Do not mix files from different releases. "
-        f"See the [installation guide](https://github.com/PiesP/peglin-korean-revised/blob/{release_tag}/README.md).\n\n"
-        "Report translation issues through the [translation suggestion form]"
-        "(https://github.com/PiesP/peglin-korean-revised/issues/new?template=translation-suggestion.yml); "
-        "a proposed correction is optional. Report installation or runtime problems through "
-        "the [patch problem form]"
-        "(https://github.com/PiesP/peglin-korean-revised/issues/new?template=patch-problem.yml).\n"
-    ).encode("utf-8")
+def _release_highlights(project_root: Path, release_tag: str) -> str:
+    """Load only the selected tag's public Markdown, never another version's notes."""
+    directory = project_root / "docs" / "release-changes"
+    path = directory / f"{release_tag}.ko.md"
+    if any(part.is_symlink() for part in (directory.parent, directory, path)):
+        raise ValueError("Release highlights must not use symlinks.")
+    if not path.exists():
+        return ""
+    if not path.is_file():
+        raise ValueError("Release highlights must be a regular file.")
+    return path.read_text(encoding="utf-8").strip()
 
 
 def build_release_candidate(
@@ -290,6 +236,7 @@ def build_release_candidate(
     asset_hash = source_lock["resourcesAssetsSha256"]
     overlay = build_locked_overlay_document(terms_path, source_lock)
     prerelease = validate_release_tag_status(release_tag, overlay["status"])
+    highlights = _release_highlights(project_root, release_tag)
     output_dir.mkdir()
     overlay_path = output_dir / f"peglin-ko-{build_id}-{asset_hash[:8]}.json"
     write_locked_overlay_document(terms_path, overlay_path, overlay)
@@ -310,7 +257,9 @@ def build_release_candidate(
     write_bytes_atomically(translation_notice_path, translation_notice_bytes)
 
     notes_path = output_dir / "release-notes.md"
-    notes_bytes = _release_notes(release_tag, source_revision, source_lock, overlay)
+    notes_bytes = release_notes(
+        release_tag, source_revision, source_lock, overlay, candidate_path.name, highlights
+    )
     write_bytes_atomically(notes_path, notes_bytes)
 
     artifacts = {

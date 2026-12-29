@@ -15,7 +15,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from peglin_l10n import atomic_write, patching, release
+from peglin_l10n import atomic_write, patching
 from peglin_l10n.cli import main
 from peglin_l10n.extract import CSV_FIELDS
 from peglin_l10n.fingerprints import source_fingerprint
@@ -784,16 +784,16 @@ class ReleasePackagingTests(unittest.TestCase):
             first_files["release-notes.md"].decode("utf-8"),
         )
         release_notes = first_files["release-notes.md"].decode("utf-8")
-        self.assertIn("Locked entries included: 1/1", release_notes)
-        self.assertIn("In-game review: 0 approved, 1 draft", release_notes)
-        self.assertIn("Release channel: Prerelease", release_notes)
-        self.assertIn("Translation review status: `draft`", release_notes)
-        self.assertIn("Some translations still await in-game review", release_notes)
-        self.assertIn("Supported Steam build: `123`", release_notes)
+        self.assertIn("원본 번역 표의 1개 항목 중 번역 대상 1개를 모두 수록했습니다", release_notes)
+        self.assertIn("게임 내 검수 승인 0개, 초안 1개", release_notes)
+        self.assertIn("비공식 한국어 패치 v1.0.0-rc.1 시험판", release_notes)
+        self.assertIn("번역 검수 상태는 `draft`", release_notes)
+        self.assertIn("게임에서 아직 검수하지 않은 문구가 있습니다", release_notes)
+        self.assertIn("빌드 **123**", release_notes)
         self.assertIn("issues/new?template=translation-suggestion.yml", release_notes)
         self.assertIn("issues/new?template=patch-problem.yml", release_notes)
         self.assertIn("releases/tag/peglin-ko-v1.0.0-rc.1", release_notes)
-        self.assertIn("PeglinKoreanRevised-*.zip", release_notes)
+        self.assertIn("PeglinKoreanRevised-123-aaaaaaaa.zip", release_notes)
         self.assertIn(
             "blob/peglin-ko-v1.0.0-rc.1/README.md",
             release_notes,
@@ -817,6 +817,27 @@ class ReleasePackagingTests(unittest.TestCase):
                 first_files["TRANSLATION-NOTICE.txt"],
                 archive.read("TRANSLATION-NOTICE.txt"),
             )
+        for guide in (package_readme, release_notes):
+            for section in (
+                "처음 설치할 때",
+                "업데이트와 복구",
+                "번역이 바뀌지 않을 때",
+                "번역 범위와 오류 신고",
+            ):
+                self.assertIn(f"## {section}", guide)
+            self.assertIn("r2modman", guide)
+            self.assertIn("Preloader.Entrypoint", guide)
+            self.assertIn("다른 설정은 그대로", guide)
+            self.assertIn("같은 이름의 폴더", guide)
+            self.assertIn("두 버전의 파일을 섞지 마세요", guide)
+            self.assertIn("현재 게임 빌드를 지원할 때만", guide)
+            self.assertIn("다른 모드가 BepInEx", guide)
+            self.assertIn("공개됩니다", guide)
+            self.assertIn("비공식 커뮤니티 패치", guide)
+            self.assertNotIn(str(self.root), guide)
+            self.assertNotIn("22988052", guide)
+            self.assertNotIn("첫 정식판", guide)
+            self.assertNotIn("16개", guide)
         self.assertIn("Peglin.exe", package_readme)
         self.assertIn("Type = MonoBehaviour", package_readme)
         self.assertIn("BepInEx/plugins/PeglinKoreanRevised", package_readme)
@@ -827,7 +848,7 @@ class ReleasePackagingTests(unittest.TestCase):
         self.assertIn("└── TRANSLATION-NOTICE.txt", package_readme)
         self.assertIn("검수 승인 0개, 초안 1개", package_readme)
         self.assertIn("정식판에도 검수 전 문구가 포함될 수 있습니다", package_readme)
-        self.assertIn("Steam Build ID `123`", package_readme)
+        self.assertIn("빌드 **123**", package_readme)
         self.assertIn("실제 플레이에서 발견한 사용자 제보", package_readme)
         self.assertIn("issues/new?template=translation-suggestion.yml", package_readme)
         self.assertIn("AI 도구의 도움", package_readme)
@@ -841,22 +862,98 @@ class ReleasePackagingTests(unittest.TestCase):
             package_manifest["runtime"]["pluginVersion"],
         )
 
-    def test_rc3_notes_describe_runtime_delta_without_claiming_translation_review(self) -> None:
-        overlay = patching.build_locked_overlay_document(self.root / "translation/terms", self.lock)
-        notes = release._release_notes(
-            "peglin-ko-v1.0.0-rc.3", "a" * 40, self.lock, overlay
-        ).decode("utf-8")
-        self.assertIn("Changes since rc.2", notes)
-        self.assertIn("one snapshot of the overlay file", notes)
-        self.assertIn("callback or scene update", notes)
-        self.assertIn("Translation rows, their draft review status", notes)
-        self.assertIn("Close the game before changing files", notes)
-        self.assertIn("prior coherent release ZIP", notes)
-        self.assertIn("Only the recorded Windows game build is supported", notes)
-        later_notes = release._release_notes(
-            "peglin-ko-v1.0.0-rc.4", "a" * 40, self.lock, overlay
-        ).decode("utf-8")
-        self.assertNotIn("Changes since rc.2", later_notes)
+    def test_only_selected_release_highlights_are_published(self) -> None:
+        directory = self.root / "docs/release-changes"
+        directory.mkdir(parents=True)
+        tag = "peglin-ko-v1.0.0-rc.3"
+        filename = f"{tag}.ko.md"
+        shutil.copyfile(
+            Path(__file__).resolve().parents[1] / "docs/release-changes" / filename,
+            directory / filename,
+        )
+        for suffix in ("-rc.3", "-rc.4", ""):
+            with self.subTest(suffix=suffix):
+                selected = "peglin-ko-v1.0.0" + suffix
+                paths = build_release_candidate(
+                    self.root / "translation/terms",
+                    self.lock_path,
+                    self.root,
+                    "a" * 40,
+                    self.root / selected,
+                    release_tag=selected,
+                    plugin_source_inputs=self.plugin_inputs,
+                )
+                notes = paths["releaseNotes"].read_text()
+                self.assertIn("게임을 종료", notes)
+                self.assertIn("백업한 폴더를 원래 위치로", notes)
+                self.assertIn("Windows용 Steam 빌드만 지원", notes)
+                self.assertIn("게임에서 아직 검수하지 않은", notes)
+                if selected == tag:
+                    self.assertIn("이전 시험판(rc.2)", notes)
+                    self.assertIn("번역 파일을 한 번만", notes)
+                    self.assertIn("번역을 불러오거나 장면이 바뀌면서", notes)
+                    self.assertIn("지원 빌드와 번역 문구는 그대로", notes)
+                    self.assertNotIn("/commits/", notes)
+                else:
+                    self.assertNotIn("이전 시험판(rc.2)", notes)
+                    self.assertIn(f"/commits/{selected}", notes)
+
+    def test_future_notes_use_the_selected_build_archive_and_tag(self) -> None:
+        tag = "peglin-ko-v2.3.4-rc.12"
+        sha = "d" * 40
+        self.lock["steamBuildId"] = "87654"
+        self.lock["resourcesAssetsSha256"] = "1234abcd" * 8
+        self._write_lock()
+        changes = self.root / "docs/release-changes"
+        changes.mkdir(parents=True)
+        (changes / f"{tag}.ko.md").write_text("- 설정 메뉴를 다듬었습니다.\n", encoding="utf-8")
+        paths = build_release_candidate(
+            self.root / "translation/terms",
+            self.lock_path,
+            self.root,
+            sha,
+            self.root / "future",
+            release_tag=tag,
+            plugin_source_inputs=self.plugin_inputs,
+        )
+        notes = paths["releaseNotes"].read_text(encoding="utf-8")
+        archive = paths["candidate"].name
+        self.assertEqual("PeglinKoreanRevised-87654-1234abcd.zip", archive)
+        self.assertIn("v2.3.4-rc.12 시험판", notes)
+        self.assertIn("## v2.3.4-rc.12에서 달라진 점", notes)
+        self.assertIn("- 설정 메뉴를 다듬었습니다.", notes)
+        self.assertIn(f"/releases/download/{tag}/{archive}", notes)
+        self.assertIn(f"/releases/download/{tag}/SHA256SUMS.txt", notes)
+        self.assertIn(f"(Get-FileHash -Algorithm SHA256 .\\{archive}).Hash", notes)
+        self.assertIn("ZIP 파일 이름이 적힌 줄", notes)
+        self.assertIn(f"/commit/{sha}", notes)
+        self.assertIn(f"/blob/{tag}/TRANSLATION-NOTICE.txt", notes)
+        self.assertNotIn("v1.0.0", notes)
+        with zipfile.ZipFile(paths["candidate"]) as z:
+            readme = z.read("README.md").decode()
+            self.assertIn("빌드 **87654**", readme)
+            self.assertNotIn("설정 메뉴를 다듬었습니다", readme)
+            self.assertNotIn(tag, readme)
+            self.assertNotIn("Private local draft", readme)
+
+    @unittest.skipIf(os.name == "nt", "The release workflow runs on Linux.")
+    def test_linked_highlights_stop_generation_before_output(self) -> None:
+        tag = "peglin-ko-v2.0.0"
+        changes = self.root / "docs/release-changes"
+        changes.mkdir(parents=True)
+        (changes / f"{tag}.ko.md").symlink_to(self.root / "LICENSE")
+        out = self.root / "release"
+        with self.assertRaisesRegex(ValueError, "must not use symlinks"):
+            build_release_candidate(
+                self.root / "translation/terms",
+                self.lock_path,
+                self.root,
+                "abc123",
+                out,
+                release_tag=tag,
+                plugin_source_inputs=self.plugin_inputs,
+            )
+        self.assertFalse(out.exists())
 
     def test_approved_catalog_can_ship_as_a_prerelease_without_draft_claims(self) -> None:
         csv_path = self.root / "translation/terms/general.csv"
@@ -875,10 +972,10 @@ class ReleasePackagingTests(unittest.TestCase):
         self.assertIs(manifest["prerelease"], True)
         self.assertEqual("approved", manifest["status"])
         notes = (root / "release-notes.md").read_text()
-        self.assertIn("Release channel: Prerelease", notes)
-        self.assertIn("In-game review: 1 approved, 0 draft", notes)
-        self.assertNotIn("their draft review status", notes)
-        self.assertNotIn("await in-game review", notes)
+        self.assertIn("비공식 한국어 패치 v1.0.0-rc.3 시험판", notes)
+        self.assertIn("게임 내 검수 승인 1개, 초안 0개", notes)
+        self.assertNotIn("정식판에도 검수 전 문구", notes)
+        self.assertNotIn("게임에서 아직 검수하지 않은 문구", notes)
 
     def test_optional_footprint_reconciles_zip_and_rejects_source_drift(self) -> None:
         (self.root / "pyproject.toml").write_text("[project]\nname = 'fixture'\n", encoding="utf-8")
@@ -1087,7 +1184,7 @@ class ReleasePackagingTests(unittest.TestCase):
 
     def test_stable_and_rc_preserve_the_same_draft_catalog(self) -> None:
         outputs = []
-        for suffix, channel in (("", "Stable"), ("-rc.1", "Prerelease")):
+        for suffix, channel in (("", "정식판"), ("-rc.1", "시험판")):
             with self.subTest(channel=channel):
                 root = self.root / channel
                 paths = build_release_candidate(
@@ -1103,8 +1200,8 @@ class ReleasePackagingTests(unittest.TestCase):
                 self.assertIs(manifest["prerelease"], bool(suffix))
                 self.assertEqual("draft", manifest["status"])
                 notes = (root / "release-notes.md").read_text()
-                self.assertIn(f"Release channel: {channel}", notes)
-                self.assertIn("In-game review: 0 approved, 1 draft", notes)
+                self.assertIn(f"비공식 한국어 패치 v1.0.0{suffix} {channel}", notes)
+                self.assertIn("게임 내 검수 승인 0개, 초안 1개", notes)
                 self.assertNotIn("This prerelease", notes)
                 entry = json.loads(paths["overlay"].read_bytes())["terms"]["Damage"]
                 self.assertEqual("draft", entry["status"])
@@ -1208,10 +1305,10 @@ class ReleasePackagingTests(unittest.TestCase):
             plugin_source_inputs=self.plugin_inputs,
         )
         notes = (self.root / "release/release-notes.md").read_text()
-        self.assertIn("Release channel: Stable", notes)
-        self.assertIn("Source rows: 3", notes)
-        self.assertIn("Locked entries included: 2/2", notes)
-        self.assertIn("In-game review: 1 approved, 1 draft", notes)
+        self.assertIn("비공식 한국어 패치 v1.0.0 정식판", notes)
+        self.assertIn("원본 번역 표의 3개 항목", notes)
+        self.assertIn("번역 대상 2개를 모두 수록했습니다", notes)
+        self.assertIn("게임 내 검수 승인 1개, 초안 1개", notes)
         with zipfile.ZipFile(paths["candidate"]) as archive:
             self.assertIn("검수 승인 1개, 초안 1개", archive.read("README.md").decode())
 

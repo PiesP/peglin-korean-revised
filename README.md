@@ -2,9 +2,9 @@
 
 페글린의 기존 한국어 번역을 다듬어 구슬과 유물의 효과, 전투 조건, 대화와 조작 안내를 더 쉽게 이해할 수 있도록 했습니다. 게임 원본 파일은 바꾸지 않습니다.
 
-**[v1.0.0 정식판 ZIP 다운로드](https://github.com/PiesP/peglin-korean-revised/releases/download/peglin-ko-v1.0.0/PeglinKoreanRevised-22988052-6625e7db.zip)** · [달라진 점과 파일 확인 방법](https://github.com/PiesP/peglin-korean-revised/releases/tag/peglin-ko-v1.0.0)
+**[최신 정식판 다운로드 및 설치 안내](https://github.com/PiesP/peglin-korean-revised/releases/latest)** · [시험판과 이전 버전](https://github.com/PiesP/peglin-korean-revised/releases)
 
-- **지원 게임** — Windows용 Steam 페글린, 빌드 **22988052**
+- **지원 게임** — Windows용 Steam 페글린입니다. 게임 빌드는 받으려는 버전의 릴리스 안내에서 확인하세요.
 - **필수 프로그램** — [페글린용 BepInEx 팩](https://thunderstore.io/c/peglin/p/BepInEx/BepInExPack_Peglin/)
 - **이미 설치했다면** — [업데이트와 복구](#업데이트와-복구)로 바로 가세요.
 
@@ -35,7 +35,7 @@
 
 ### 3. 한국어 패치 넣기
 
-1. 받은 `PeglinKoreanRevised-22988052-6625e7db.zip`을 별도 폴더에 풀어 주세요. GitHub의 **Source code** 압축 파일이나 별도 JSON 파일은 설치에 필요하지 않습니다.
+1. 릴리스 안내에서 **설치용 ZIP 다운로드**를 선택하고 받은 파일을 별도 폴더에 풀어 주세요. 파일 이름은 `PeglinKoreanRevised-`로 시작합니다. GitHub의 **Source code** 압축 파일이나 별도 JSON 파일은 설치에 필요하지 않습니다.
 2. 압축을 푼 곳에서 `BepInEx/plugins`를 열고 **`PeglinKoreanRevised` 폴더 전체**를 게임 또는 프로필의 `BepInEx/plugins` 안에 복사하세요. `plugins` 폴더가 없으면 만드세요.
 3. 게임을 실행하고 언어 설정에서 **한국어**를 선택하세요. 언어 목록에 새 항목이 추가되지는 않습니다.
 
@@ -105,11 +105,16 @@ ZIP에 함께 들어 있는 `README.md`, `LICENSE`, `TRANSLATION-NOTICE.txt`는 
 
 ## 번역 범위와 검수 현황
 
-Windows용 Steam 빌드 **22988052**의 번역 표 1,912개 항목 중 영어 원문이 비어 있는 13개를 제외한 **1,899개**를 수록했습니다. 여기에는 글꼴 지정 5개와 기호만 표시하는 항목 4개가 포함됩니다. 이미지 속 글자, 번역 표 밖의 문구와 다른 모드가 추가한 내용은 집계에서 제외했습니다.
+릴리스 안내의 **번역 범위와 오류 신고**에서 해당 버전의 수록 항목 수와 게임 내 검수 현황을 확인하세요. 정식판에도 검수 전 문구(`draft`)가 포함될 수 있습니다. 이미지 속 글자, 번역 표 밖의 문구와 다른 모드가 추가한 내용은 집계에서 제외합니다.
 
-v1.0.0은 정식판이지만 개별 문구의 게임 내 검수는 아직 끝나지 않았습니다. 1,899개 항목 모두 검수 상태가 초안(`draft`)입니다.
+<details>
+<summary>첫 정식판 v1.0.0의 번역 범위 보기</summary>
 
-[범주별 번역 파일 14개](translation/terms)에서 `Translation` 열의 한국어 문구를 찾을 수 있습니다. 제보할 때 같은 행의 `Term` 값을 알려 주시면 도움이 됩니다. 저장소의 문구는 배포본보다 먼저 바뀔 수 있습니다.
+Windows용 Steam 빌드 **22988052**의 번역 표 1,912개 항목 중 영어 원문이 비어 있는 13개를 제외한 **1,899개**를 수록했습니다. 여기에는 글꼴 지정 5개와 기호만 표시하는 항목 4개가 포함됩니다. [v1.0.0](https://github.com/PiesP/peglin-korean-revised/releases/tag/peglin-ko-v1.0.0) 배포 당시에는 1,899개 모두 검수 전이었습니다.
+
+</details>
+
+[범주별 번역 파일](translation/terms)에서 `Translation` 열의 한국어 문구를 찾을 수 있습니다. 제보할 때 같은 행의 `Term` 값을 알려 주시면 도움이 됩니다. 저장소의 문구는 배포본보다 먼저 바뀔 수 있습니다.
 
 [번역 제안과 검수 기준](CONTRIBUTING.ko.md#번역과-검수-기준) · [지원 빌드와 게임 파일 해시](translation/source-lock.json)
 
