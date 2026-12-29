@@ -21,15 +21,10 @@ def is_prerelease_tag(value: str) -> bool:
 
 
 def validate_release_tag_status(release_tag: str, status: str) -> bool:
-    """Validate version syntax and require draft tags to be RCs."""
+    """Validate both fields and derive the release channel solely from the tag."""
 
     if not is_release_tag(release_tag):
         raise ValueError("Release tag must use peglin-ko-vX.Y.Z or peglin-ko-vX.Y.Z-rc.N.")
     if status not in {"draft", "approved"}:
         raise ValueError("Translation status must be draft or approved.")
-    prerelease = is_prerelease_tag(release_tag)
-    if prerelease != (status == "draft"):
-        raise ValueError(
-            "Draft translations require an -rc.N tag; approved translations require a stable version tag."
-        )
-    return prerelease
+    return is_prerelease_tag(release_tag)

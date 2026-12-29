@@ -33,15 +33,20 @@ class ReleaseTagTests(unittest.TestCase):
             with self.subTest(tag=tag):
                 self.assertFalse(is_release_tag(tag))
 
-    def test_requires_rc_tags_for_draft_and_stable_tags_for_approved(self) -> None:
-        self.assertTrue(validate_release_tag_status("peglin-ko-v1.0.0-rc.1", "draft"))
-        self.assertFalse(validate_release_tag_status("peglin-ko-v1.0.0", "approved"))
+    def test_channel_follows_tag_for_either_review_status(self) -> None:
+        for status in ("draft", "approved"):
+            with self.subTest(status=status):
+                self.assertTrue(validate_release_tag_status("peglin-ko-v1.0.0-rc.1", status))
+                self.assertFalse(validate_release_tag_status("peglin-ko-v1.0.0", status))
         self.assertTrue(is_prerelease_tag("peglin-ko-v1.0.0-rc.1"))
+        self.assertFalse(is_prerelease_tag("peglin-ko-v1.0.0"))
 
-    def test_rejects_tag_and_translation_status_mismatch(self) -> None:
+    def test_rejects_invalid_tags_and_review_states(self) -> None:
         for tag, status in (
-            ("peglin-ko-v1.0.0", "draft"),
-            ("peglin-ko-v1.0.0-rc.1", "approved"),
+            ("peglin-ko-v1.0.0-rc.0", "draft"),
+            ("peglin-ko-v1.0.0-beta", "approved"),
+            ("peglin-ko-v1.0.0", "stable"),
+            ("peglin-ko-v1.0.0-rc.1", "unknown"),
         ):
             with self.subTest(tag=tag, status=status):
                 with self.assertRaises(ValueError):

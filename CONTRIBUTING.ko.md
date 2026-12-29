@@ -79,8 +79,27 @@
 
 확인하지 못했거나 번역·원문·표시 문맥이 바뀐 행은 `draft`로 두고
 `ReviewedBuildId`를 비웁니다. 자동 검사, 패키지 생성, PR 병합은 게임 내 검수를
-대신할 수 없습니다. 초안이 하나라도 있으면 시험판만 만들 수 있습니다.
-모든 행을 승인한 뒤에도 [정식 릴리스 절차](#검토와-병합)를 따릅니다.
+대신할 수 없습니다. 정식판을 배포해도 개별 행의 검수 기록은 바뀌지 않습니다.
+
+### 정식 릴리스 기준
+
+게임의 번역 대상 전체를 수록하고 다음 조건을 충족하면 개별 문구가 전부
+`draft`여도 정식판을 낼 수 있습니다. 모든 문구를 게임에서 확인하거나 일정 비율
+이상을 `approved`로 바꿀 필요는 없습니다.
+
+1. 관리자는 [번역 대상 전체 수록](#번역-대상-전체-수록) 절차에 따라 설치된 지원 빌드와
+   원문, 키, 서식, 용어를 대조합니다. 원문이 바뀐 항목을 다시 검토하고 검사 오류를 해결합니다.
+   남은 경고는 배포에 미칠 영향을 확인합니다.
+2. 배포할 버전으로 만든 설치 ZIP과 별도 번역 파일이 같은 내용을 담고 있는지 확인합니다.
+   플러그인과 게임 파일의 해시, 파일 목록과 체크섬을 검증하고 설치·적용을 가로막거나
+   플레이에 중대한 혼동을 주는 문제가 확인되면 해결할 때까지 정식 배포를 보류합니다.
+   실행 코드가 바뀌면 [런타임 검증 절차](#product-runtime-composition-and-ownership)도 따릅니다.
+3. 릴리스 안내에 지원 빌드, 수록 범위, 검수 승인 수와 초안 수, 확인하지 못한 범위와
+   알려진 제약을 밝힙니다. 관리자가 변경 내용과 검증 결과를 검토한 뒤
+   [출처·권리 확인과 보호된 배포 절차](#검토와-병합)를 거쳐 정식판 또는 시험판을 선택합니다.
+
+설치된 게임과의 대조와 경고 검토는 관리자가 맡습니다. 공개 CI는 저장소의 원문 잠금
+정보와 번역 파일을 검사하고, 릴리스 워크플로는 게시 전에 배포 파일도 검증합니다.
 
 ## 관리자 내부 Pull Request 절차
 
@@ -154,15 +173,17 @@ MIT 라이선스는 Peglin이나 게임 내 콘텐츠에 대한 권리를 부여
 현재 `master` 최신 커밋이 아니거나 출처 검증을 통과하지 못하면 릴리스가 거부됩니다.
 태그는 덮어쓰거나 삭제하지 마세요.
 
-| 번역 상태 | 버전 태그 예시 | GitHub Release |
+| 버전 태그 예시 | GitHub Release | 번역 검수 상태 |
 | --- | --- | --- |
-| `draft` | `peglin-ko-v1.0.0-rc.1` | 시험판(prerelease) |
-| `approved` | `peglin-ko-v1.0.0` | 정식 릴리스 |
+| `peglin-ko-v1.0.0-rc.1` | 시험판(prerelease) | 초안 포함 또는 전체 승인 |
+| `peglin-ko-v1.0.0` | 정식판 | 초안 포함 또는 전체 승인 |
 
 `pyproject.toml`의 도구 버전이나 플러그인 버전과 별도로 번역 패치 버전을 정합니다.
-`draft` 번역은 `-rc.N` 태그만, `approved` 번역은 안정 버전 태그만 사용할 수 있습니다.
-태그를 푸시하기 전에 대상 커밋의 `validate`, `csharp-build` 검사가 모두 성공했는지
-확인하세요.
+태그의 `-rc.N` 접미사로 시험판 여부를 결정합니다. 한 항목이라도 초안이면 패키지의
+검수 상태는 `draft`이고, 모든 항목이 승인되면 `approved`입니다.
+태그를 푸시하기 전에 대상 커밋의 필수 검사가 성공했는지 확인하세요.
+PR을 통해 반영한 커밋은 관리자 작성 여부와 관계없이 해당 PR 본문에 번역 기여 이용
+허락 확인이 있어야 릴리스 출처로 인정됩니다. 아래는 시험판 태그를 만드는 예시입니다.
 
 ```sh
 git fetch origin master
@@ -367,10 +388,11 @@ separate qualification boundaries.
 `build-release-candidate --output-dir` requires an absent path with an existing
 parent directory. The command creates that directory exclusively, so a repeated
 build or a competing creator cannot overwrite a previous generation. Use a new
-path for each attempt, including a retry after failure. Invalid tag/status is
-rejected before the directory is created. An ordinary write failure or process
-interruption may leave a partial directory; preserve it for diagnosis or remove
-it deliberately after inspection. Do not upload or publish it. The checksum
+path for each attempt, including a retry after failure. An invalid tag or review status is
+rejected before the directory is created. The tag alone sets `prerelease`.
+The aggregate `status` records translation review for either channel. A write
+failure or interruption may leave a partial directory. Preserve it for diagnosis
+or remove it deliberately after inspection. Do not upload or publish it. The checksum
 list is written last and a generation is usable only after the command succeeds
 and the maintained artifact verifier accepts all seven files. An interruption
 after the checksum write may leave a complete, verifiable set even if the caller

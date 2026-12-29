@@ -21,7 +21,7 @@ from .candidate import (
     validate_package_build_id,
 )
 from .patching import build_locked_overlay_document, write_locked_overlay_document
-from .release_tag import is_release_tag, validate_release_tag_status
+from .release_tag import is_prerelease_tag, is_release_tag, validate_release_tag_status
 from .source_lock import (
     DEFAULT_PLUGIN_SOURCE_INPUTS,
     RETAINED_RUNTIME_RECEIPT,
@@ -179,10 +179,10 @@ def _release_notes(
     status = overlay["status"]
     total = len(overlay["terms"])
     approved = sum(entry["status"] == "approved" for entry in overlay["terms"].values())
+    channel = "Prerelease" if is_prerelease_tag(release_tag) else "Stable"
     review_note = (
-        "This prerelease contains draft translations. Some terms and game situations have not "
-        "been checked in play. We use source comparisons and player reports to review "
-        "the wording.\n\n"
+        "Some translations still await in-game review. The release channel does not "
+        "certify individual entries or complete scene coverage.\n\n"
         if status == "draft"
         else "The translation data is approved. Approval does not imply a complete playthrough "
         "of every scene.\n\n"
@@ -197,7 +197,7 @@ def _release_notes(
         "- Runtime session ownership and failed-startup handling were tightened. Candidate "
         "packaging and source checks now bind the plugin and release files more strictly.\n"
         "- Translation rows, their draft review status, and supported game build are unchanged.\n\n"
-        if release_tag == "peglin-ko-v1.0.0-rc.3"
+        if release_tag == "peglin-ko-v1.0.0-rc.3" and not approved
         else ""
     )
     return (
@@ -206,7 +206,8 @@ def _release_notes(
         "Peglin's developers or publisher. Use this project's issue forms for all patch "
         "questions and reports.\n\n"
         f"- Release tag: `{release_tag}`\n"
-        f"- Translation status: `{status}`\n"
+        f"- Release channel: {channel}\n"
+        f"- Translation review status: `{status}`\n"
         f"- Source rows: {source_lock['sourceRowCount']}\n"
         f"- Locked entries included: {total}/{source_lock['translationCount']}\n"
         f"- In-game review: {approved} approved, {total - approved} draft\n"
