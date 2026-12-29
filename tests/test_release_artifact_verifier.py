@@ -12,6 +12,7 @@ import sys
 import tempfile
 import unittest
 import zipfile
+from itertools import product
 from pathlib import Path
 from unittest.mock import patch
 
@@ -42,23 +43,25 @@ def archive_bytes(members: dict[str, bytes]) -> bytes:
 
 
 class ReleaseFixture:
-    def __init__(self, root: Path, *, prerelease: bool) -> None:
+    def __init__(self, root: Path, *, prerelease: bool, status: str = "draft") -> None:
         self.root = root
         self.tag = "peglin-ko-v1.0.0-rc.1" if prerelease else "peglin-ko-v1.0.0"
-        status = "draft" if prerelease else "approved"
         source = {
             "steamAppId": "1296610",
             "steamBuildId": "123",
             "unityVersion": "2022.3.62f2",
             "assetSha256": "b" * 64,
         }
+        entry = {"translation": "테스트", "status": status, "sourceFingerprint": "e" * 64}
+        if status == "approved":
+            entry["reviewedBuildId"] = source["steamBuildId"]
         self.overlay = {
             "kind": "peglin-korean-overlay",
             "game": "Peglin",
             "language": "ko",
             "status": status,
             "source": source,
-            "terms": {"Test": "테스트"},
+            "terms": {"Test": entry},
         }
         self.plugin_bytes = b"synthetic plugin fixture"
         self.package = {
@@ -158,10 +161,10 @@ class ReleaseArtifactVerifierTests(unittest.TestCase):
         self.assertIn(expected, result.stderr)
         self.assertFalse(self.output.exists(), "invalid artifact wrote success outputs")
 
-    def test_accepts_synthetic_rc_and_stable(self) -> None:
-        for prerelease in (True, False):
-            with self.subTest(prerelease=prerelease):
-                self.fixture = ReleaseFixture(self.root, prerelease=prerelease)
+    def test_tag_selects_channel_independently_of_review_status(self) -> None:
+        for prerelease, status in product((True, False), ("draft", "approved")):
+            with self.subTest(prerelease=prerelease, status=status):
+                self.fixture = ReleaseFixture(self.root, prerelease=prerelease, status=status)
                 result = self.run_verifier()
                 self.assertEqual(0, result.returncode, result.stderr)
                 self.assertEqual(
@@ -170,6 +173,19 @@ class ReleaseArtifactVerifierTests(unittest.TestCase):
                     self.output.read_text(encoding="utf-8"),
                 )
                 self.output.unlink()
+
+    def test_stable_draft_still_requires_consistent_metadata(self) -> None:
+        for field, value, diagnostic in (
+            ("prerelease", True, "prerelease flag"),
+            ("prerelease", 0, "prerelease flag"),
+            ("status", "approved", "Translation status disagrees"),
+            ("status", "stable", "translation status is invalid"),
+        ):
+            with self.subTest(field=field, value=value):
+                self.fixture = ReleaseFixture(self.root, prerelease=False)
+                self.fixture.manifest[field] = value
+                self.fixture.seal()
+                self.assert_rejected(diagnostic)
 
     def test_rejects_identity_and_manifest_mismatches(self) -> None:
         cases = (
